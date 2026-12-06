@@ -36,3 +36,11 @@ NRS queries/penalties, fraud allegations, legal disputes, requests to keep somet
 
 ## Contact
 Human-in-the-loop only: founder reviews every outbound email. No automated sends without CLI approval.
+
+## Demo request — “show me”, “can I see a sample”, “send me what it looks like”
+Yes. The demo is 20 minutes, read-only, on your screen-share — no file upload needed.
+- We show the 60-second exposure model live with fictional numbers (same math as the public penalty calculator).
+- We walk a redacted one-page exposure & recovery note: how failures are classified (TIN / field / tariff / rejection reason) and how the ₦ at risk vs ₦ recoverable line is built.
+- Bring one rejected-invoice email (redact counterparties) and we classify it live — you leave with at least one concrete fix.
+- If you want the audit pack sample, we send a PDF skeleton afterwards (workpapers, recomputation sheets, engagement letter index).
+What we do NOT do in the demo: review your real books in the open, quote a recovery figure before seeing your data, or commit to a price. The diagnostic (₦1.5m–₦5m) exists precisely to do that properly.

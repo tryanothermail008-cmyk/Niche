@@ -104,3 +104,37 @@ Copy `agent-ops/.env.example` → `agent-ops/.env` and fill what you need. Every
 
 ## FAQ & playbook
 `knowledge/faq.md` is the single source of truth for answers, pricing bands, objection handling and escalation rules. Update it as you learn — the Responder agent reads it live.
+
+## Ops console (dashboard) — local only, never deployed
+
+```bash
+node agent-ops/src/dashboard.mjs          # 127.0.0.1:8787
+node agent-ops/src/cli.mjs dashboard      # same thing
+DASHBOARD_PORT=9000 node agent-ops/src/dashboard.mjs
+```
+
+Serves a single-page console for the whole loop: send-mode badges (DRY_RUN / auto-send / approval gate), kill-switch state, sends-today vs cap, pipeline counts, **one-click Approve / Approve-and-send / Reject** for every pending draft (bodies included for review), replies needing a human, recent events, on-demand report rebuild, and buttons to run report/answer/bumps/score/learn/autopilot. Read-only outside the action buttons; loopback by default and, if you ever bind it to a non-loopback interface, it **refuses to start without DASHBOARD_USER and DASHBOARD_PASS** (basic auth, constant-time compare). Lead PII never leaves the machine — do not deploy or tunnel it without thinking hard.
+
+## Learning loop — "it gets better every run", honestly
+
+Every operation is already logged (`data/events.jsonl`, `data/leads.json`). Distil it:
+
+```bash
+node agent-ops/src/cli.mjs learn            # writes logs/learning-<ts>.md (report only)
+node agent-ops/src/cli.mjs learn --apply    # ALSO writes data/learning.json (responder FAQ boost, capped +3)
+node agent-ops/src/cli.mjs learn --revert   # delete agent-ops/data/learning.json
+```
+
+Report covers: contacted/replied/reply-rate, by ICP tier, by ICP band, by sector, avg days-to-reply, subjects that preceded replies, FAQ sections that earned positive replies. Proposals are PROPOSALS — lead scoring and copy change only when you decide (the `--apply` switch just boosts FAQ sections the Responder re-ranks from, and it is reversible). Nothing auto-mutates code, weights or copy.
+
+## Client onboarding pack
+
+```bash
+node agent-ops/src/cli.mjs onboard <leadId|company> [--out logs/pack.md]
+```
+
+Generates a personalised `logs/onboarding-*.md`: welcome letter, engagement outline (₦1.5m–₦5m diagnostic → sprint/retainer decision), NDPA 2023 / DPA posture (ITECH as processor, client as controller, 72h breach notice, 30-day deletion), the complete data checklist (VAT 201s, WHT credit notes, rejection reports, TIN master, Rev360 read-only invite, ERP CSV export, named contacts), timeline and sign-off. Draft for human review before sending — not an engagement letter, not legal advice.
+
+## Demo-on-request
+
+Replies requesting a demo are classified `meeting` by the inbox triage; the Responder drafts an answer offering the 20-minute read-only walkthrough (see `knowledge/faq.md` → "Demo request"). Approve like any draft — nothing auto-sends.

@@ -5,7 +5,7 @@ import { assertSendable } from '../guard.mjs';
 export function listPending() {
   const leads = loadLeads();
   const out = [];
-  for (const lead of leads) for (const d of lead.drafts || []) if (d.status === 'pending_approval') out.push({ id: d.id, lead: lead.company, to: d.to, subject: d.subject, icp: lead.icp_score, verdict: lead.icp_verdict });
+  for (const lead of leads) for (const d of lead.drafts || []) if (d.status === 'pending_approval') out.push({ id: d.id, lead: lead.company, to: d.to, subject: d.subject, body: d.body, kind: d.kind, created_at: d.created_at, icp: lead.icp_score, verdict: lead.icp_verdict });
   return out;
 }
 export async function sendViaSmtp(draft, lead) {

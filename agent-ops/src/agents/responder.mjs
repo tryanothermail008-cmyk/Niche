@@ -5,6 +5,7 @@ import { config } from '../config.mjs';
 import { loadLeads, saveLeads, logEvent } from '../store.mjs';
 import { sanitiseFacts, needsHuman, enforceUnsubscribe } from '../guard.mjs';
 import { complete } from '../llm.mjs';
+import { loadLearning } from './learn.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const readFaq = () => { try { return fs.readFileSync(path.join(HERE, '..', '..', 'knowledge', 'faq.md'), 'utf8'); } catch { return ''; } };
 const tokens = (s) => String(s || '').toLowerCase().match(/[a-z]{4,}/g) || [];
@@ -12,10 +13,12 @@ const firstNameOf = (lead) => (lead.contact_name || '').trim().split(/\s+/)[0] |
 function bestFaqSection(question) {
   const text = readFaq();
   const q = new Set(tokens(question));
+  const learned = (loadLearning()?.faqBoost) || {};
   let best = { score: 0, title: '', body: '' };
   for (const m of text.matchAll(/## (.+?)\n([\s\S]*?)(?=\n## |$)/g)) {
     const sec = new Set(tokens(m[1] + ' ' + m[2]));
     let hit = 0; for (const t of q) if (sec.has(t)) hit++;
+    hit += Number(learned[m[1].trim()] || 0); // learned outcome boost (learn --apply), max +3
     if (hit > best.score) best = { score: hit, title: m[1], body: m[2].trim() };
   }
   return best;

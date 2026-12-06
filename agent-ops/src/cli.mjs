@@ -13,6 +13,8 @@ import { bumps } from './agents/nurture.mjs';
 import { buildReport } from './agents/report.mjs';
 import { runPipeline } from './agents/orchestrator.mjs';
 import { autopilot } from './agents/autopilot.mjs';
+import { learn } from './agents/learn.mjs';
+import { onboard } from './agents/onboard.mjs';
 import { config } from './config.mjs';
 const args = process.argv.slice(2);
 const cmd = args[0] || 'help';
@@ -42,6 +44,9 @@ Commands:
   answer [--limit N]                     Draft answers to classified replies (pending approval)
   bumps                                  Draft day-3 / day-8 follow-ups (pending approval)
   report                                 Build pipeline report into logs/
+  onboard <leadId|company> [--out file]  Write a client onboarding pack (engagement outline, NDPA/DPA, data checklist) into logs/
+  learn [--apply|--revert]               Learning report from every logged operation; --apply writes data/learning.json (Responder FAQ boost); --revert deletes it
+  dashboard                              Local ops console on 127.0.0.1:8787 (loopback only; serves lead PII — never deploy it)
   demo                                   Full dry-run on data/sample-leads.csv
   config                                 Print effective config (secrets redacted)
 `);
@@ -63,6 +68,9 @@ else if (cmd === 'ingest-reply') { const r = await ingestReplies({ dir: flag('di
 else if (cmd === 'answer') { const r = await draftAnswers({ limit: Number(flag('limit') || 20) }); json({ pending: r.pending }); }
 else if (cmd === 'bumps') { const r = bumps(); json({ pending: r.pending }); }
 else if (cmd === 'report') { const r = buildReport(); console.log(r.markdown); console.error(`\nSaved: ${r.file}`); }
+else if (cmd === 'onboard') { const r = onboard(posArg(0), { out: flag('out') }); json(r); }
+else if (cmd === 'learn') { const r = learn({ apply: !!flag('apply'), revert: !!flag('revert') }); json({ report: r.report, applied: r.applied, reverted: r.reverted, summary: r.analysis ? { contacted: r.analysis.totals.contacted, replied: r.analysis.totals.replied, meetings: r.analysis.totals.meetings, proposals: r.analysis.proposals } : undefined }); }
+else if (cmd === 'dashboard') { await import('./dashboard.mjs'); }
 else if (cmd === 'demo') {
   const sample = path.resolve('agent-ops/data/sample-leads.csv');
   const imp = await importCsv(sample);
