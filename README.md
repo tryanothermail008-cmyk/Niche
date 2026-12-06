@@ -27,6 +27,8 @@ Equivalent direct invocation: `node_modules/node/bin/node node_modules/rea-agent
 ## Notes
 
 - `rea-agents@7.0.0` is the current published release. Check readiness any time with `npm run rea:doctor` / `npm run rea -- doctor`.
-- No analysis engines (Hopper, Ghidra, IDA, JADX, Kuna) are configured yet. CLI commands that don't need a deep-analysis provider (e.g. `inspect-with-objdump`) work now.
-- `npm run rea -- setup` registers REA as an MCP server in agent config files under your home directory (with backups). Review the plan before approving it; it is separate from analysis-engine installation.
-- The Host's system Node (v22.22.3) is below REA's minimum, which is why the scripts bypass it. Do not rely on plain `npx rea-agents` here; it exits with an engine error.
+- Claude Code is registered: `~/.claude.json` has `mcpServers.rea` pointing at `node_modules/.bin/node node_modules/.bin/rea mcp`, and the REA skill is installed under `~/.claude/skills/reverse-engineer-anything` (skill v63, 274 tools). Scoped check: `npm run rea -- doctor --client claude_code --skill --json` — `healthy: true`. Restart Claude Code to load it.
+- The registration points into this checkout's `node_modules`, so don't move/delete the repo or `node_modules` without re-running `npm run rea -- setup --client claude_code --yes`.
+- No analysis engines (Hopper, Ghidra, IDA, JADX, Kuna) are configured. The objdump-backed inspection commands work now; deep analysis needs one of these engines.
+- `npm run rea -- uninstall` removes REA-owned Claude Code registration and skill files.
+- The host's system Node (v22.22.3) is below REA's minimum, which is why the scripts bypass it. Don't rely on plain `npx rea-agents` here; it exits with an engine error.
