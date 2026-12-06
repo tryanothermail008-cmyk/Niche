@@ -6,3 +6,4 @@ agent-ops/logs/
 agent-ops/outbox/
 agent-ops/inbox/.ingested*
 agent-ops/inbox/*
+agent-ops/.env
