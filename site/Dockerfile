@@ -7,5 +7,5 @@
 #   python3 -c "import re,hashlib,base64,pathlib; h=pathlib.Path('site/index.html').read_text(); print(' '.join('sha256-'+base64.b64encode(hashlib.sha256(b.encode()).digest()).decode() for b in re.findall(r'<script(?:[^>]*)>([\\s\\S]*?)</script>', h)))"
 FROM nginx:1.27-alpine
 COPY default.conf /etc/nginx/conf.d/default.conf
-COPY index.html penalty-calculator.html penalty.css penalty-calculator.js 404.html robots.txt sitemap.xml og-image.jpg /usr/share/nginx/html/
+COPY index.html penalty-calculator.html privacy.html penalty.css penalty-calculator.js analytics.js 404.html robots.txt sitemap.xml og-image.jpg /usr/share/nginx/html/
 EXPOSE 80
