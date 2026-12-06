@@ -1,5 +1,5 @@
 import { loadLeads, saveLeads, logEvent } from '../store.mjs';
-const TARGET = new Set(['healthcare','logistics','fmcg_distribution','oil_gas_services','hospitality','manufacturing','professional_services','ict','energy','construction']);
+const TARGET = new Set(['healthcare','logistics','fmcg_distribution','oil_gas_services','hospitality','manufacturing','professional_services','ict','energy','construction','agriculture']);
 export function scoreLead(lead) {
   let score = 0; const reasons = [];
   if (TARGET.has(lead.sector)) { score += 25; reasons.push(`sector in target list (+25)`); } else reasons.push(`sector ${lead.sector || 'unknown'} outside tier-1 (+0)`);

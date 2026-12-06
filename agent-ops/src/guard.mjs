@@ -9,6 +9,7 @@ export function assertSendable(draft, lead) {
   const v = contentViolation(`${draft.subject} ${draft.body}`);
   if (v) problems.push(`banned phrase pattern: ${v}`);
   if (!draft.subject || draft.subject.length < 6) problems.push('subject too weak/short');
+  if (!draft.to || !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(String(draft.to).trim())) problems.push('recipient address missing or invalid');
   if (!/unsubscribe|do not wish|reply “stop”|reply "stop"/i.test(draft.body)) problems.push('missing opt-out line');
   const linkCount = (String(draft.body).match(/https?:\/\//g) || []).length;
   if (linkCount > 2) problems.push('too many links (spam trigger)');

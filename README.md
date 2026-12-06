@@ -45,3 +45,5 @@ npm run agents         # CLI help
 ```
 
 Drafts-only by default (`DRY_RUN=true`), every email needs CLI approval, banned phrases and opt-outs are enforced in code. See `agent-ops/README.md`.
+
+- Target list method, FY2025 enforcement factsheet and verified seed: `docs/taxops-target-list.md` (agent-ops imports `agent-ops/data/targets-verified-public.csv`).

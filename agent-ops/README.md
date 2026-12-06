@@ -72,5 +72,12 @@ Copy `agent-ops/.env.example` → `agent-ops/.env` and fill what you need. Every
 5. WhatsApp Business Platform channel (opt-in only, templates approved)
 6. Multi-tenanting for partner accounting firms
 
+## Verified target lists (2026-12-06)
+
+- `data/targets-verified-public.csv` — 23 real Nigerian entities sourced from public filings/press (15 direct, 8 professional-services channel). Turnover figures cited per row in `turnover_source`; `verification_status` graded. **All rows lack contact emails by design — the pipeline parks them at `needs_contact` and the outbox will not send to an empty address.**
+- `data/targets-watchlist.csv` — 34 named, sourced candidates you must verify before import (turnover not public or ambiguous).
+- `scripts/merge-targets.mjs` — merge CAC-furnished exports + the verified seed into `targets-import.csv` (dedupe by RC/company token, `--min-turnover`).
+- See `docs/taxops-target-list.md` for the FY2025 factsheet (enforcement dates, penalties ss.103/104 NTAA), the 120-target expansion quotas, and the NDPA method.
+
 ## FAQ & playbook
 `knowledge/faq.md` is the single source of truth for answers, pricing bands, objection handling and escalation rules. Update it as you learn — the Responder agent reads it live.

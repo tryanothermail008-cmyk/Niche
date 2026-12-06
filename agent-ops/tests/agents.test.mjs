@@ -30,3 +30,10 @@ test('opt-out beats everything', () => {
   const gate = assertSendable(d, { opted_out: true });
   assert.equal(gate.ok, false);
 });
+
+test('sendable requires a plausible recipient', () => {
+  const d = { subject: 'Your invoices and the NRS window', body: 'Body line.\n\nReply "stop" to opt out.', to: '' };
+  const gate = assertSendable(d, { opted_out: false });
+  assert.equal(gate.ok, false);
+  assert.ok(gate.problems.some(p => /recipient/.test(p)));
+});

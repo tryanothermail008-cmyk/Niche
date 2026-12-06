@@ -42,6 +42,7 @@ export async function draftOutbound({ limit = 20, stage = 'scored' } = {}) {
     if (['disqualified','opted_out','sent','replied','qualified'].includes(lead.stage)) continue;
     if (lead.icp_verdict === 'disqualified-or-smallco' && lead.icp_score < 30) continue;
     if ((lead.drafts || []).some(d => d.kind === 'cold' && d.status !== 'rejected')) continue;
+    if (!lead.contact_email) { lead.stage = 'needs_contact'; logEvent({ kind: 'copywriter.needs_contact', lead: lead.company }); continue; }
     const subject = subjectFor(lead);
     let body = draftBody(lead);
     if (config.llmProvider !== 'none' && config.llmApiKey) {
