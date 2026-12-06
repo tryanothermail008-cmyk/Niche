@@ -31,4 +31,5 @@ Equivalent direct invocation: `node_modules/node/bin/node node_modules/rea-agent
 - The registration points into this checkout's `node_modules`, so don't move/delete the repo or `node_modules` without re-running `npm run rea -- setup --client claude_code --yes`.
 - No analysis engines (Hopper, Ghidra, IDA, JADX, Kuna) are configured. The objdump-backed inspection commands work now; deep analysis needs one of these engines.
 - `npm run rea -- uninstall` removes REA-owned Claude Code registration and skill files.
+- `tools/market-research/` (git-ignored) holds shallow clones of open-source market-research tools for niche discovery — see `docs/market-research-tools.md`. They are optional, need API keys for live deep-research runs, and are not wired into the app.
 - The host's system Node (v22.22.3) is below REA's minimum, which is why the scripts bypass it. Don't rely on plain `npx rea-agents` here; it exits with an engine error.
