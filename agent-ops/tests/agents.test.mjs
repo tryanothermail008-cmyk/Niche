@@ -37,3 +37,12 @@ test('sendable requires a plausible recipient', () => {
   assert.equal(gate.ok, false);
   assert.ok(gate.problems.some(p => /recipient/.test(p)));
 });
+
+test('pickEmail prefers same-domain role inboxes, rejects junk', async () => {
+  const { pickEmail } = await import('../src/agents/enricher.mjs');
+  const r = pickEmail(['newsletter@acme.com', 'info@acme.com', 'no-reply@acme.com', 'random@otherco.ng', 'bad-address', 'Finance@ACME.com'], 'acme.com');
+  assert.equal(r[0], 'info@acme.com');
+  assert.ok(r.includes('finance@acme.com') || r[0] === 'finance@acme.com');
+  assert.ok(!r.includes('newsletter@acme.com'));
+  assert.ok(!r.includes('bad-address'));
+});

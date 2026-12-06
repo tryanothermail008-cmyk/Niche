@@ -3,6 +3,7 @@ import fs from 'node:fs'; import path from 'node:path';
 import { ensureDirs, logEvent } from './store.mjs';
 import { importCsv, discover } from './agents/prospecting.mjs';
 import { researchLeads } from './agents/research.mjs';
+import { enrichLeads } from './agents/enricher.mjs';
 import { scoreLeads } from './agents/scoring.mjs';
 import { draftOutbound } from './agents/copywriter.mjs';
 import { listPending, approveDraft, rejectDraft } from './agents/outbox.mjs';
@@ -24,8 +25,8 @@ if (cmd === 'help') {
 Commands:
   init                                   Create data/, inbox/, outbox/, logs/
   import <file.csv>                      Import Nigerian lead CSV
+  enrich [--limit N] [--web]             Source published contact emails (site fetch; --web adds search)
   discover "<query>" [--web]             Create leads from search (needs BRAVE_API_KEY/SERPAPI_KEY + --web)
-  research [--limit N] [--web]           Build dossiers (fetches websites when --web)
   score                                  Score ICP fit and tiering
   draft [--limit N]                      Draft cold emails (pending approval)
   pipeline <file.csv> [--web] [--drafts N]  import→research→score→draft
@@ -44,10 +45,11 @@ Commands:
 if (cmd === 'init') { json({ ok: true, dataDir: config.dataDir, inbox: config.inboxDir, outbox: config.outboxDir }); }
 else if (cmd === 'import') { const f = posArg(0); if (!f) throw new Error('csv path required'); const r = await importCsv(path.resolve(f)); json({ added: r.added, merged: r.merged, total: r.total }); }
 else if (cmd === 'discover') { json(await discover(posArg(0) || 'Nigeria private hospitals e-invoice Lagos', { web: !!flag('web'), limit: Number(flag('limit') || 10) })); }
+else if (cmd === 'enrich') { const r = await enrichLeads({ limit: Number(flag('limit') || 50), web: !!flag('web') }); json({ results: r.results.map(x => ({ company: x.company, status: x.status, email: x.email })) }); }
 else if (cmd === 'research') { const r = await researchLeads({ web: !!flag('web'), limit: Number(flag('limit') || 25) }); json({ updated: r.updated.length }); }
 else if (cmd === 'score') { json({ leads: scoreLeads().leads.map(l => ({ id: l.id, company: l.company, score: l.icp_score, verdict: l.icp_verdict })) }); }
 else if (cmd === 'draft') { json(await draftOutbound({ limit: Number(flag('limit') || 20) })); }
-else if (cmd === 'pipeline') { const r = await runPipeline({ csv: posArg(0) ? path.resolve(posArg(0)) : undefined, web: !!flag('web'), draftLimit: Number(flag('drafts') || 10) }); json({ csv: r.csv ? { added: r.csv.added, merged: r.csv.merged, total: r.csv.total } : null, researched: r.research?.updated?.length, scored: r.scoring?.leads?.length, drafted: r.drafts?.pending?.length, bumps: r.bumps?.pending }); }
+else if (cmd === 'pipeline') { const r = await runPipeline({ csv: posArg(0) ? path.resolve(posArg(0)) : undefined, web: !!flag('web'), draftLimit: Number(flag('drafts') || 10) }); json({ csv: r.csv ? { added: r.csv.added, merged: r.csv.merged, total: r.csv.total } : null, researched: r.research?.updated?.length, scored: r.scoring?.leads?.length, drafted: r.drafts?.pending?.length, enrichedFound: (r.enrich?.results || []).filter(x => x.status === 'found').length, bumps: r.bumps?.pending }); }
 else if (cmd === 'outbox') { json(listPending()); }
 else if (cmd === 'approve') { json(await approveDraft(posArg(0), { execute: !!flag('execute') })); }
 else if (cmd === 'reject') { json(rejectDraft(posArg(0), flag('reason') || 'not suitable')); }

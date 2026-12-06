@@ -1,7 +1,7 @@
 # Nigeria TaxOps Recovery — Target List Method & Verified Seed (2026-12-06)
 
 **What this is:** a lawful, source-attributed seed of real Nigerian companies that fit the Tax Ops Recovery thesis (2026 e-invoicing / Tax ID / VAT-WHT recovery), plus the expansion method to reach 120 named targets using your CAC-furnished data or partner referrals.
-**What this is not:** a list of personally verified contacts. No personal email addresses or direct phone numbers are published here unless the person is a Managing/Senior Partner quoted in public press (and even then, treat first outreach as cold; verify on every call). No contacts were invented.
+**What this is not:** a list of personally verified contacts. No personal email addresses or direct phone numbers are published here. All outreach addresses in the CSV are **published role inboxes** (info@, enquiries@, contact pages) verified 2026-12-06 via company sites or NGX disclosures; treat them as gatekeepers, not personal assistants. No contacts were invented.
 
 ## Enforcement factsheet (drives urgency & qualification)
 
@@ -16,7 +16,7 @@
 
 | File | Rows | Import now? |
 |---|---|---|
-| `agent-ops/data/targets-verified-public.csv` | 23 (15 direct clients + 8 professional-services partner/channel) | Yes for scoring & dossiers; **all rows land at `needs_contact`** until a verified email/phone is added (by design — the outbox will not send to an empty address) |
+| `agent-ops/data/targets-verified-public.csv` | 23 (15 direct clients + 8 professional-services partner/channel) | Yes. **21 of 23 now carry published, role-based inboxes (public websites / NGX-filings-linked pages, verified 2026-12-06 — see `email_source`). 2 rows (Ikeja Hotels, Forvis Mazars) have no published address — they park at `needs_contact` and the outbox will not send to an empty address.** |
 | `agent-ops/data/targets-watchlist.csv` | 34 | **No** — needs verification (CAC pull / enrichment) before import |
 | `agent-ops/data/targets-import.csv` | (built) | Build via merge tool from your CAC/hand lists |
 | `agent-ops/data/sample-leads.csv` | 7 fictional | Demo only |

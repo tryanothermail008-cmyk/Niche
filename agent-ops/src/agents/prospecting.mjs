@@ -17,6 +17,9 @@ export function normalizeLead(raw, source = 'csv') {
     contact_name: norm(raw.contact_name), contact_role: norm(raw.contact_role || raw.role),
     contact_email: norm(raw.contact_email).toLowerCase(),
     pain_signals: norm(raw.pain_signals).split(';').map(s => s.trim()).filter(s => PAIN.has(s)),
+    relationship: norm(raw.relationship || 'direct_client'),
+    email_status: norm(raw.email_status || ''),
+    email_source: norm(raw.email_source || ''),
     stage: 'imported', icp_score: null, icp_reasons: [], opted_out: false, do_not_contact: false,
     dossier: null, drafts: [], thread: [],
     created_at: new Date().toISOString()
