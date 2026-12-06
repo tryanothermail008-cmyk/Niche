@@ -24,6 +24,9 @@ export const config = {
   outboxDir: path.resolve(root, env.OUTBOX_DIR || './agent-ops/outbox'),
   dryRun: bool(env.DRY_RUN, true),
   approvalRequired: bool(env.APPROVAL_REQUIRED, true),
+  // Autopilot: unattended capped sending (opt-in). See src/agents/autopilot.mjs.
+  autopilotSend: bool(env.AUTOPILOT_SEND, false),
+  autopilotDailyCap: num(env.AUTOPILOT_DAILY_SEND_CAP, 10),
   senderName: env.SENDER_NAME || 'Your Name',
   senderEmail: env.SENDER_EMAIL || 'founder@example.com',
   replyTo: env.REPLY_TO || env.SENDER_EMAIL || 'founder@example.com',

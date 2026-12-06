@@ -46,3 +46,38 @@ test('pickEmail prefers same-domain role inboxes, rejects junk', async () => {
   assert.ok(!r.includes('newsletter@acme.com'));
   assert.ok(!r.includes('bad-address'));
 });
+
+test('autopilot send gate is disabled by default', async () => {
+  delete process.env.AUTOPILOT_SEND;
+  process.env.DRY_RUN = 'true';
+  const { assertAutopilotSend } = await import('../src/agents/autopilot.mjs');
+  const gate = assertAutopilotSend();
+  assert.equal(gate.ok, false);
+  assert.match(gate.reason, /AUTOPILOT_SEND/);
+});
+
+test('autopilot daily cap counts only today\'s sends', async () => {
+  const { sendsToday } = await import('../src/agents/autopilot.mjs');
+  const now = new Date();
+  const today = now.toISOString();
+  const n = sendsToday([
+    { kind: 'autopilot.sent', at: today },
+    { kind: 'outbox.sent', at: today },
+    { kind: 'autopilot.sent', at: '2020-01-01T00:00:00.000Z' },
+    { kind: 'copywriter.run', at: today }
+  ], now);
+  assert.equal(n, 2);
+});
+
+test('autopilot kill file disables sending', async () => {
+  process.env.AUTOPILOT_SEND = 'true';
+  process.env.DRY_RUN = 'false';
+  process.env.AUTOPILOT_KILL = '1';
+  const { assertAutopilotSend } = await import('../src/agents/autopilot.mjs');
+  const gate = assertAutopilotSend();
+  assert.equal(gate.ok, false);
+  assert.match(gate.reason, /killed/);
+  delete process.env.AUTOPILOT_KILL;
+  process.env.DRY_RUN = 'true';
+  delete process.env.AUTOPILOT_SEND;
+});

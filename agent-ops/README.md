@@ -6,7 +6,7 @@ Designed for **a founder + 2–4 people**, human-in-the-loop, lawful recovery on
 ## Hard guardrails (non-negotiable)
 
 - **DRY_RUN defaults to true.** Nothing is sent until you set credentials *and* explicitly approve each draft.
-- **Every outbound email requires approval** via `outbox` → `approve`. No autonomous sending, ever.
+- **Every outbound email goes through the guard + outbox.** By default each send needs explicit approval (`approve <id> --execute`). Autonomous sending exists only as an explicit opt-in: `AUTOPILOT_SEND=true` + `DRY_RUN=false` + SMTP creds, capped per day, kill-switchable, fully logged (see Autopilot below).
 - **Banned content** (evasion/fraud/kickbacks) is blocked at the guard layer — see `src/guard.mjs`.
 - **Escalation triggers** (penalties, audits, guarantees, NDPA/press/fraud) route to a human. We never answer those autonomously.
 - **Opt-out is absolute** — a lead marked `opted_out`/`do_not_contact` can never be mailed by this system.
@@ -19,11 +19,13 @@ Designed for **a founder + 2–4 people**, human-in-the-loop, lawful recovery on
 
 | Agent | File | Does | Never does |
 |---|---|---|---|
+| Enricher | `agents/enricher.mjs` | Source published role inboxes from company sites (polite fetch, identifying UA) or `--web` search when keyed; marks `published_on_site`/`needs_manual_contact` | Guess or invent personal addresses |
 | Prospecting | `agents/prospecting.mjs` | Import CSV lead lists; optional keyed web discovery | Collect personal data without basis; spam |
 | Research | `agents/research.mjs` | Dossier: sector/turnover/invoices/VAT, pain signals, website title/meta (if `--web`) | Fabricate facts; scrape logged-in areas |
 | Scoring | `agents/scoring.mjs` | ICP score 0–100 → tier1-call/tier2-email/tier3/disqualified with reasons | Hide reasons from the operator |
 | Copywriter | `agents/copywriter.mjs` | Personalised cold email (+ proposal skeleton), facts cited from dossier | Invent numbers; guarantee outcomes |
 | Outbox/Approval | `agents/outbox.mjs` | Compliance gate → human approval → (optional) SMTP send | Send without `--execute` and explicit approval |
+| Autopilot | `agents/autopilot.mjs` | Scheduled unattended pass: replies → answers → bumps → rescore → draft; capped auto-send | Send when disabled/killed/over cap; touch opted-out leads |
 | Inbox Triage | `agents/inbox.mjs` | Classify replies (interested/meeting/pricing/question/opt-out/OOO/escalate) | Auto-unsubscribe logic mishandling |
 | Responder | `agents/responder.mjs` | Draft answers from `knowledge/faq.md` (+ optional LLM rewrite, guarded) | Answer legal/guarantee/penalty questions |
 | Nurture | `agents/nurture.mjs` | Day-3 bump + day-8 value-add; max two follow-ups; honours opt-out | Nag indefinitely |
@@ -48,6 +50,27 @@ node agent-ops/src/cli.mjs bumps          # day-3 / day-8 follow-ups (pending ap
 node agent-ops/src/cli.mjs report         # pipeline markdown -> logs/
 node --test agent-ops/tests/*.test.mjs
 ```
+
+## Autopilot (scheduled daily job)
+
+`node agent-ops/src/cli.mjs autopilot [file.csv] [--web] [--drafts N] [--cap N]`
+
+Runs the whole loop headlessly: ingest replies → draft FAQ answers → day-3/day-8 bumps → (optional) import/enrich/research with `--web` → rescore → draft cold emails. Every draft is compliance-guarded; **no send happens unless all of these are true**:
+
+1. `AUTOPILOT_SEND=true` in `.env` (default `false`), and
+2. `DRY_RUN=false` and SMTP creds are set, and
+3. the kill switch is off — neither `AUTOPILOT_KILL=1` in the environment nor the file `agent-ops/.autopilot-kill` exists, and
+4. fewer than `AUTOPILOT_DAILY_SEND_CAP` sends (default 10) were recorded today in `logs/events.jsonl` (kinds `outbox.sent` + `autopilot.sent` count).
+
+`approved_dryrun` backlog is never auto-sent — it needs an explicit human `approve --execute`. Ineligible drafts stay in the outbox. Everything is logged (`autopilot.sent`, `autopilot.ineligible`, `autopilot.cap_reached`, `autopilot.send_skipped`, `autopilot.run`).
+
+Scheduling (on a machine that stays up — e.g. your server, not this sandbox):
+
+```cron
+30 6 * * * cd /path/to/Niche && agent-ops/scripts/autopilot.sh >> agent-ops/logs/cron.log 2>&1
+```
+
+Do NOT put this repo's scheduled run in GitHub Actions while the repo is public — Actions logs would expose lead data. Use a private runner or your own cron.
 
 ## Configure
 
@@ -74,7 +97,7 @@ Copy `agent-ops/.env.example` → `agent-ops/.env` and fill what you need. Every
 
 ## Verified target lists (2026-12-06)
 
-- `data/targets-verified-public.csv` — 23 real Nigerian entities sourced from public filings/press (15 direct, 8 professional-services channel). Turnover figures cited per row in `turnover_source`; `verification_status` graded. **All rows lack contact emails by design — the pipeline parks them at `needs_contact` and the outbox will not send to an empty address.**
+- `data/targets-verified-public.csv` — 23 real Nigerian entities sourced from public filings/press (15 direct, 8 professional-services channel). Turnover figures cited per row in `turnover_source`; `verification_status` graded. **21 rows carry published role-based inboxes with the source URL in `email_source`; 2 rows (Forvis Mazars, Ikeja Hotels) have no published email and park at `needs_contact` — never guessed.**
 - `data/targets-watchlist.csv` — 34 named, sourced candidates you must verify before import (turnover not public or ambiguous).
 - `scripts/merge-targets.mjs` — merge CAC-furnished exports + the verified seed into `targets-import.csv` (dedupe by RC/company token, `--min-turnover`).
 - See `docs/taxops-target-list.md` for the FY2025 factsheet (enforcement dates, penalties ss.103/104 NTAA), the 120-target expansion quotas, and the NDPA method.

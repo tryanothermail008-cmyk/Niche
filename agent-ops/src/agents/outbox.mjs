@@ -8,7 +8,7 @@ export function listPending() {
   for (const lead of leads) for (const d of lead.drafts || []) if (d.status === 'pending_approval') out.push({ id: d.id, lead: lead.company, to: d.to, subject: d.subject, icp: lead.icp_score, verdict: lead.icp_verdict });
   return out;
 }
-async function sendViaSmtp(draft, lead) {
+export async function sendViaSmtp(draft, lead) {
   const nodemailer = await import('nodemailer').catch(() => null);
   if (!nodemailer) throw new Error('nodemailer not installed. Run: npm install nodemailer. (Draft kept unsent.)');
   const transport = nodemailer.default.createTransport({ host: config.smtp.host, port: config.smtp.port, secure: config.smtp.secure, auth: { user: config.smtp.user, pass: config.smtp.pass } });
