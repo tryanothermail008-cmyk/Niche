@@ -33,3 +33,15 @@ Equivalent direct invocation: `node_modules/node/bin/node node_modules/rea-agent
 - `npm run rea -- uninstall` removes REA-owned Claude Code registration and skill files.
 - `tools/market-research/` (git-ignored) holds shallow clones of open-source market-research tools for niche discovery — see `docs/market-research-tools.md`. They are optional, need API keys for live deep-research runs, and are not wired into the app.
 - The host's system Node (v22.22.3) is below REA's minimum, which is why the scripts bypass it. Don't rely on plain `npx rea-agents` here; it exits with an engine error.
+
+## AgentOps (Nigeria TaxOps outbound machine)
+
+`agent-ops/` is a human-in-the-loop agentic sales-ops system for the 2026 Nigerian e-invoicing/tax-recovery wedge: Prospecting → Research → Scoring → Copywriter → Approval-gated Outreach → Inbox triage → FAQ Responder → Nurture → Reporting.
+
+```bash
+npm run agents:demo    # full dry-run on fictional sample leads
+npm run agents:test    # unit tests
+npm run agents         # CLI help
+```
+
+Drafts-only by default (`DRY_RUN=true`), every email needs CLI approval, banned phrases and opt-outs are enforced in code. See `agent-ops/README.md`.

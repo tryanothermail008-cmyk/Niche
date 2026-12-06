@@ -1,0 +1,76 @@
+# AgentOps — Nigerian TaxOps & Claims Recovery outbound machine
+
+Agentic sales-ops for the Nigeria 2026 compliance wave (e-invoicing, TIN validation, VAT/WHT recovery).
+Designed for **a founder + 2–4 people**, human-in-the-loop, lawful recovery only.
+
+## Hard guardrails (non-negotiable)
+
+- **DRY_RUN defaults to true.** Nothing is sent until you set credentials *and* explicitly approve each draft.
+- **Every outbound email requires approval** via `outbox` → `approve`. No autonomous sending, ever.
+- **Banned content** (evasion/fraud/kickbacks) is blocked at the guard layer — see `src/guard.mjs`.
+- **Escalation triggers** (penalties, audits, guarantees, NDPA/press/fraud) route to a human. We never answer those autonomously.
+- **Opt-out is absolute** — a lead marked `opted_out`/`do_not_contact` can never be mailed by this system.
+- **No legal or tax advice.** Answers are process + reconciliation guidance; specialists handle interpretation.
+- **NDPA 2023 aware** — we process as data processors; clients remain controllers; redacted samples, signed DPA, minimum retention.
+- Public web fetching is polite, rate-limited, identifying (user-agent + contact), and only when `--web` is passed.
+- No scraping of private data, bypassing ToS, or impersonation. Search discovery needs your own API key.
+
+## The agents
+
+| Agent | File | Does | Never does |
+|---|---|---|---|
+| Prospecting | `agents/prospecting.mjs` | Import CSV lead lists; optional keyed web discovery | Collect personal data without basis; spam |
+| Research | `agents/research.mjs` | Dossier: sector/turnover/invoices/VAT, pain signals, website title/meta (if `--web`) | Fabricate facts; scrape logged-in areas |
+| Scoring | `agents/scoring.mjs` | ICP score 0–100 → tier1-call/tier2-email/tier3/disqualified with reasons | Hide reasons from the operator |
+| Copywriter | `agents/copywriter.mjs` | Personalised cold email (+ proposal skeleton), facts cited from dossier | Invent numbers; guarantee outcomes |
+| Outbox/Approval | `agents/outbox.mjs` | Compliance gate → human approval → (optional) SMTP send | Send without `--execute` and explicit approval |
+| Inbox Triage | `agents/inbox.mjs` | Classify replies (interested/meeting/pricing/question/opt-out/OOO/escalate) | Auto-unsubscribe logic mishandling |
+| Responder | `agents/responder.mjs` | Draft answers from `knowledge/faq.md` (+ optional LLM rewrite, guarded) | Answer legal/guarantee/penalty questions |
+| Nurture | `agents/nurture.mjs` | Day-3 bump + day-8 value-add; max two follow-ups; honours opt-out | Nag indefinitely |
+| Report | `agents/report.mjs` | Pipeline, ICP distribution, tier-1 call list, replies awaiting human | Pretend pipeline is revenue |
+| Orchestrator | `agents/orchestrator.mjs` | import → research → score → draft pipeline | Run blindly against bad data |
+
+## Run it
+
+```bash
+cd /home/user/Niche
+node agent-ops/src/cli.mjs demo           # full dry-run against sample-leads.csv (7 Nigerian mid-caps)
+node agent-ops/src/cli.mjs import leads.csv
+node agent-ops/src/cli.mjs research --web # fetches public homepages politely
+node agent-ops/src/cli.mjs score
+node agent-ops/src/cli.mjs draft --limit 5
+node agent-ops/src/cli.mjs outbox         # review pending approvals
+node agent-ops/src/cli.mjs approve <id>   # mark approved (no send)
+node agent-ops/src/cli.mjs approve <id> --execute   # DRY_RUN=false + SMTP creds required
+node agent-ops/src/cli.mjs ingest-reply   # drop reply .txt/.eml files into agent-ops/inbox/
+node agent-ops/src/cli.mjs answer         # draft FAQ-based answers (pending approval)
+node agent-ops/src/cli.mjs bumps          # day-3 / day-8 follow-ups (pending approval)
+node agent-ops/src/cli.mjs report         # pipeline markdown -> logs/
+node --test agent-ops/tests/*.test.mjs
+```
+
+## Configure
+
+Copy `agent-ops/.env.example` → `agent-ops/.env` and fill what you need. Everything works in template mode with **zero API keys**. `LLM_PROVIDER=openai_compatible` + `LLM_API_KEY` enables model-rewritten drafts (still guarded); `SMTP_*` enables live sending (still requires `DRY_RUN=false` and explicit approval); `IMAP_*` is reserved for a future live poller — for now, drop reply files into `agent-ops/inbox/` (export from any mailbox; no mail-shop credentials required in the MVP).
+
+## Sample data provenance
+`data/sample-leads.csv` is **fictional example data** — demonstrates format and scoring only. Build your real list from CAC/verified B2B sources you have lawful access to.
+
+## Known limits (honest)
+
+- Reply classification is keyword-based (plus optional LLM); misroutes are possible — every answer waits for approval anyway.
+- Email deliverability is your responsibility: authenticate the domain (SPF/DKIM/DMARC), warm it up, and respect NDPA/consent norms. Cold email to business role addresses is still regulated; keep lists clean and honour "stop" instantly.
+- We do not scrape LinkedIn/other walled gardens; we use public sources or CSVs you supply.
+- SMTP/IMAP integrations are minimal (nodemailer lazily loaded for SMTP; IMAP poller not yet wired).
+
+## Roadmap
+
+1. Live IMAP reply ingestion + threading (imapflow)
+2. Proposal generator from closed-loop deal context (PDF)
+3. VAT/WHT recovery calculation packs per sector
+4. Next.js/Vercel dashboard: pipeline kanban, approvals UI, meeting booking link, per-client portal for retainer reporting
+5. WhatsApp Business Platform channel (opt-in only, templates approved)
+6. Multi-tenanting for partner accounting firms
+
+## FAQ & playbook
+`knowledge/faq.md` is the single source of truth for answers, pricing bands, objection handling and escalation rules. Update it as you learn — the Responder agent reads it live.

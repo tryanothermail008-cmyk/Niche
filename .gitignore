@@ -1,2 +1,8 @@
 node_modules/
 tools/
+agent-ops/data/*.json
+agent-ops/data/*.jsonl
+agent-ops/logs/
+agent-ops/outbox/
+agent-ops/inbox/.ingested*
+agent-ops/inbox/*

@@ -1,0 +1,8 @@
+company,website,sector,turnover_ngn,staff,vat_registered,invoice_volume_monthly,location,contact_name,contact_role,contact_email,pain_signals
+"Lagos FastFix Private Hospital",https://example-health.ng,healthcare,2400000000,180,yes,1400,Lagos,"Adaeze Okoro","Finance Manager",finance@example-health.ng,"tin_mismatch_rejections;input_vat_unclaimed;hmo_claims_backlog"
+"PrimeHaul Logistics Ltd",https://example-haulage.ng,logistics,950000000,95,yes,2600,Apapa,"Tunde Bakare","Head of Finance",tunde@example-haulage.ng,"fuel_cost_claims;demurrage;input_vat_unclaimed"
+"BrightMart FMCG Distribution",https://example-fmcg.ng,fmcg_distribution,7200000000,420,yes,12000,Lagos,"Chinwe Eze","Group Controller",chinwe@example-fmcg.ng,"e_invoice_rejections;wht_credit_lost;multi_branch"
+"Sterling Harbour Contracting",https://example-marine.ng,oil_gas_services,5100000000,260,yes,1800,Apapa,"Ibrahim Sani","Tax Lead",ibrahim@example-marine.ng,"wht_credit_certificates;quarterly_audits;ndpa_scope"
+"Apex Hospitality Group",https://example-hotels.ng,hospitality,3100000000,310,yes,5200,Victoria Island,"Funke Adeyemi","Financial Controller",funke@example-hotels.ng,"vat_reclaim;e_invoice_rejections;multiple_entities"
+"Crescent Professional Advisory",https://example-prof.ng,professional_services,620000000,48,yes,600,Lagos,"Olumide Adewale","Managing Partner",olumide@example-prof.ng,"excluded_from_small_co_relief;payroll_reporting"
+"Kolawole Agri Trading Co",https://example-agri.ng,agriculture,380000000,29,no,900,Onitsha,"Kolawole Duro","Owner",kola@example-agri.ng,"not_vat_registered;unclear_records"
