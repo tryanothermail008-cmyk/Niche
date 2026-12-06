@@ -33,10 +33,11 @@ Commands:
   score                                  Score ICP fit and tiering
   draft [--limit N]                      Draft cold emails (pending approval)
   pipeline <file.csv> [--web] [--drafts N]  import→research→score→draft
-  autopilot [file.csv] [--web] [--drafts N] [--cap N]
+  autopilot [file.csv] [--web] [--drafts N] [--cap N] [--force-window]
                                          Unattended full pass: ingest replies → draft answers → bumps → rescore → draft.
                                          Sends (cap AUTOPILOT_DAILY_SEND_CAP, default 10) only when AUTOPILOT_SEND=true
-                                         AND DRY_RUN=false AND SMTP creds are set. Kill switch: AUTOPILOT_KILL=1 or touch agent-ops/.autopilot-kill
+                                         AND DRY_RUN=false AND SMTP creds are set AND it is Mon–Fri 07:30–17:30 WAT
+                                         (override: --force-window). Kill switch: AUTOPILOT_KILL=1 or touch agent-ops/.autopilot-kill
   outbox                                 List drafts awaiting approval
   approve <draftId> [--execute]          Approve; --execute sends via SMTP only if DRY_RUN=false & creds set, else keeps as approved-dry-run
   reject <draftId> --reason "..."        Reject a draft
@@ -60,7 +61,7 @@ else if (cmd === 'research') { const r = await researchLeads({ web: !!flag('web'
 else if (cmd === 'score') { json({ leads: scoreLeads().leads.map(l => ({ id: l.id, company: l.company, score: l.icp_score, verdict: l.icp_verdict })) }); }
 else if (cmd === 'draft') { json(await draftOutbound({ limit: Number(flag('limit') || 20) })); }
 else if (cmd === 'pipeline') { const r = await runPipeline({ csv: posArg(0) ? path.resolve(posArg(0)) : undefined, web: !!flag('web'), draftLimit: Number(flag('drafts') || 10) }); json({ csv: r.csv ? { added: r.csv.added, merged: r.csv.merged, total: r.csv.total } : null, researched: r.research?.updated?.length, scored: r.scoring?.leads?.length, drafted: r.drafts?.pending?.length, enrichedFound: (r.enrich?.results || []).filter(x => x.status === 'found').length, bumps: r.bumps?.pending }); }
-else if (cmd === 'autopilot') { const r = await autopilot({ csv: posArg(0) ? path.resolve(posArg(0)) : undefined, web: !!flag('web'), draftLimit: Number(flag('drafts') || 10), cap: flag('cap') !== undefined ? Number(flag('cap')) : undefined }); json(r); }
+else if (cmd === 'autopilot') { const r = await autopilot({ csv: posArg(0) ? path.resolve(posArg(0)) : undefined, web: !!flag('web'), draftLimit: Number(flag('drafts') || 10), cap: flag('cap') !== undefined ? Number(flag('cap')) : undefined, ignoreWindow: !!flag('force-window') }); json(r); }
 else if (cmd === 'outbox') { json(listPending()); }
 else if (cmd === 'approve') { json(await approveDraft(posArg(0), { execute: !!flag('execute') })); }
 else if (cmd === 'reject') { json(rejectDraft(posArg(0), flag('reason') || 'not suitable')); }

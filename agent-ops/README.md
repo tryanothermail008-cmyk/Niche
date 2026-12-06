@@ -105,6 +105,10 @@ Copy `agent-ops/.env.example` → `agent-ops/.env` and fill what you need. Every
 ## FAQ & playbook
 `knowledge/faq.md` is the single source of truth for answers, pricing bands, objection handling and escalation rules. Update it as you learn — the Responder agent reads it live.
 
+## Docs
+- `docs/agents.md` — every agent: what it does, guardrails, quality, upgrades.
+- `docs/email-setup.md` — open-source email options (Mailu/Stalwart/Mailcow/Postal/listmonk) vs a business-mailbox SMTP path; recommendation and DNS checklist.
+
 ## Ops console (dashboard) — local only, never deployed
 
 ```bash

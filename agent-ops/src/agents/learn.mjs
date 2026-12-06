@@ -46,6 +46,11 @@ export function analyze() {
     if (firstOut && firstOut.subject && firstOut.subject !== '(reply)') repliedSubjects.push({ subject: firstOut.subject, company: l.company, class: l.last_reply_class || '?' });
   }
 
+  // Subject-variant performance (A vs B, tagged at draft time)
+  const coldVariant = (l) => { const d = (l.drafts || []).find(d => d.kind === 'cold'); return (d && d.variant) || 'untagged'; };
+  const varC = groupBy(contacted, coldVariant); const varR = groupBy(replied, coldVariant);
+  const variantRates = Object.keys(varC).map(v => ({ variant: v, contacted: varC[v], replied: varR[v] || 0, rate: pct(varR[v] || 0, varC[v]) })).sort((a, b) => b.rate - a.rate);
+
   // Days to first reply (where timestamps exist)
   const deltas = [];
   for (const l of replied) {
@@ -77,7 +82,7 @@ export function analyze() {
     generated_at: new Date().toISOString(),
     totals: { leads: leads.length, contacted: contacted.length, replied: replied.length, meetings: meetings.length, interested: interested.length, opted_out: optedOut.length, avg_days_to_reply: avgDaysToReply },
     reply_rate_pct: pct(replied.length, contacted.length),
-    by_tier: tierRates, by_band: bandRates, by_sector: sectorRates,
+    by_tier: tierRates, by_band: bandRates, by_sector: sectorRates, by_variant: variantRates,
     replied_subjects: repliedSubjects.slice(0, 10),
     faq_boost_proposed: faqBoost,
     proposals
@@ -97,6 +102,7 @@ export function renderReport(a) {
     `## By tier`, '| tier | contacted | replied | reply % |', '|---|---|---|---|', rows(a.by_tier, ['tier', 'contacted', 'replied', 'rate']), '',
     `## By ICP band`, '| band | contacted | replied | reply % |', '|---|---|---|---|', rows(a.by_band, ['band', 'contacted', 'replied', 'rate']), '',
     `## By sector`, '| sector | contacted | replied | reply % |', '|---|---|---|---|', rows(a.by_sector, ['sector', 'contacted', 'replied', 'rate']), '',
+    `## By subject variant`, '| variant | contacted | replied | reply % |', '|---|---|---|---|', rows(a.by_variant || [], ['variant', 'contacted', 'replied', 'rate']), '',
     `## Subjects that preceded replies`, ...(a.replied_subjects.length ? a.replied_subjects.map(s => `- “${s.subject}” → ${s.company} (${s.class})`) : ['- (none yet)']), '',
     `## FAQ sections that earned positive replies (proposed responder boost)`, ...(Object.keys(a.faq_boost_proposed).length ? Object.entries(a.faq_boost_proposed).map(([k, v]) => `- ${k}: +${v}`) : ['- (no data yet — responder will record the section it uses from now on)']), '',
     `## Proposed actions (human decides)`, ...a.proposals.map(p => `- ${p}`), ''

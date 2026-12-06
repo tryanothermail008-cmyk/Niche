@@ -16,6 +16,16 @@ import { sendViaSmtp } from './outbox.mjs';
 // Kill switch: env AUTOPILOT_KILL=1/true or the file agent-ops/.autopilot-kill.
 // Checked before ANY send; pipeline steps still run (they are safe/offline).
 const KILL_FILE = path.join(config.root, 'agent-ops', '.autopilot-kill');
+// Cold outbound goes out only inside business hours in Lagos (WAT): Mon–Fri 07:30–17:30.
+// The pipeline itself runs any time; only the send loop is suppressed outside the window.
+export function inSendWindow(now = new Date()) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(now);
+    const get = (t) => (parts.find(p => p.type === t) || {}).value;
+    const wd = get('weekday'); const mins = Number(get('hour')) * 60 + Number(get('minute'));
+    return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].includes(wd) && mins >= 450 && mins <= 1050;
+  } catch { return false; }
+}
 export function autopilotKilled() {
   const env = String(process.env.AUTOPILOT_KILL || '').toLowerCase();
   return env === '1' || env === 'true' || env === 'yes' || fs.existsSync(KILL_FILE);
@@ -38,7 +48,7 @@ export function assertAutopilotSend() {
   return { ok: true };
 }
 
-export async function autopilot({ csv, web = false, draftLimit = 10, cap } = {}) {
+export async function autopilot({ csv, web = false, draftLimit = 10, cap, ignoreWindow = false } = {}) {
   const summary = { started_at: new Date().toISOString(), killed: autopilotKilled(), steps: {}, send: {} };
 
   // 1) Safe, local steps: read replies, draft answers, draft follow-ups.
@@ -64,7 +74,11 @@ export async function autopilot({ csv, web = false, draftLimit = 10, cap } = {})
   const drf = await draftOutbound({ limit: draftLimit });
   summary.steps.coldDraftsPending = Array.isArray(drf?.pending) ? drf.pending.length : 0;
 
-  // 3) Send phase — capped, fully logged, kill-switched. Skipped drafts stay in outbox.
+  // 3) Send phase — capped, fully logged, kill-switched, business-hours only (WAT). Skipped drafts stay in outbox.
+  const windowOk = ignoreWindow || inSendWindow();
+  if (!windowOk && config.autopilotSend) {
+    logEvent({ kind: 'autopilot.outside_hours', note: 'AUTOPILOT_SEND is true but it is outside Mon–Fri 07:30–17:30 WAT — sends suppressed; pipeline steps still ran. Use --force-window to override deliberately.' });
+  }
   const capN = Number.isFinite(Number(cap)) ? Math.max(0, Number(cap)) : config.autopilotDailyCap;
   const gate = assertAutopilotSend();
   let sentToday = sendsToday(loadEvents());
@@ -91,6 +105,10 @@ export async function autopilot({ csv, web = false, draftLimit = 10, cap } = {})
       outcomes.push({ id: draft.id, action: 'ineligible', problems: ok.problems });
       continue;
     }
+    if (!windowOk) {
+      outcomes.push({ id: draft.id, action: 'skipped_outside_window', reason: 'outside Mon–Fri 07:30–17:30 WAT send window' });
+      continue;
+    }
     if (!gate.ok) {
       outcomes.push({ id: draft.id, action: 'skipped', reason: gate.reason });
       continue;
@@ -112,7 +130,7 @@ export async function autopilot({ csv, web = false, draftLimit = 10, cap } = {})
   }
   saveLeads(leads);
   if (!gate.ok) logEvent({ kind: 'autopilot.send_skipped', reason: gate.reason, candidates: candidates.length });
-  summary.send = { gate: gate.ok ? 'enabled' : gate.reason, cap: capN, sentToday, candidates: candidates.length, outcomes };
+  summary.send = { gate: gate.ok ? 'enabled' : gate.reason, cap: capN, sentToday, candidates: candidates.length, window_ok: windowOk, outcomes };
   summary.finished_at = new Date().toISOString();
   logEvent({ kind: 'autopilot.run', killed: summary.killed, sentToday, cap: capN, candidates: candidates.length });
   return summary;

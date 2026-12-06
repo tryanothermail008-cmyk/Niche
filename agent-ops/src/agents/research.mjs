@@ -1,5 +1,6 @@
 import { config } from '../config.mjs';
 import { loadLeads, saveLeads, logEvent } from '../store.mjs';
+import { fetchRules, robotsAllows } from '../politeness.mjs';
 export function estimateInvoiceLoad(lead) {
   // Assumption labelled clearly for copy and for the buyer to sanity-check
   const n = lead.invoice_volume_monthly || 0;
@@ -25,7 +26,11 @@ export async function researchLeads({ limit = 25, web = false } = {}) {
     facts.push(`Assumed avg invoice ₦${avg_invoice_ngn.toLocaleString()} → ~₦${Math.round(monthly_invoice_value_ngn).toLocaleString()} billed/month; rework assumption ${Math.round(rework_rate_assumption * 100)}%.`);
     if (lead.pain_signals?.length) facts.push(`Stated pain signals (from list): ${lead.pain_signals.join(', ')}.`);
     if (web && lead.website) {
-      try { const site = await fetchSite(lead.website); if (site.title) facts.push(`Website title: ${site.title}`); if (site.description) facts.push(`Site meta: ${site.description}`); sources.push(lead.website); } catch (e) { facts.push(`Website fetch failed: ${e.message} (left for manual review).`); }
+      try {
+        const path = new URL(lead.website.startsWith('http') ? lead.website : `https://${lead.website}`).pathname || '/';
+        const rules = await fetchRules(lead.website);
+        if (!robotsAllows(rules, path)) { facts.push('Website fetch skipped: robots.txt disallows our bot (left for manual review).'); } else {
+          const site = await fetchSite(lead.website); if (site.title) facts.push(`Website title: ${site.title}`); if (site.description) facts.push(`Site meta: ${site.description}`); sources.push(lead.website); } } catch (e) { facts.push(`Website fetch failed: ${e.message} (left for manual review).`); }
     }
     lead.dossier = { facts, sources: [...new Set(sources)], researched_at: new Date().toISOString() };
     lead.stage = lead.stage === 'imported' ? 'researched' : lead.stage;

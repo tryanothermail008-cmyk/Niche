@@ -25,6 +25,9 @@ const painPhrases = (lead, max = 3) => (lead.pain_signals || []).slice(0, max).m
 const fmtTurnover = (n) => { const v = Number(n) || 0; if (!v) return 'turnover undisclosed'; if (v >= 1e9) return `₦${(v / 1e9).toFixed(v % 1e9 === 0 ? 0 : 2)}bn`; return `₦${Math.round(v / 1e6).toLocaleString()}m`; };
 const fmtNaira = (n) => `₦${Math.round(Number(n) || 0).toLocaleString()}`;
 const SECTOR = { fmcg_distribution: 'FMCG/distribution', logistics: 'logistics/haulage', healthcare: 'healthcare', oil_gas_services: 'oil & gas services', hospitality: 'hospitality', manufacturing: 'manufacturing', professional_services: 'professional services', ict: 'technology', energy: 'energy', construction: 'construction/real estate', agriculture: 'agribusiness' };
+// Deterministic A/B variant per lead (FNV-1a) — tagged on the draft so the
+// learning loop can attribute replies to a subject style. Delete/ignore freely.
+const variantFor = (lead) => { let h = 2166136261; for (const c of String((lead && lead.id) || '')) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return (h & 1) === 0 ? 'A' : 'B'; };
 const AVG_INVOICE = { fmcg_distribution: 180000, logistics: 950000, healthcare: 320000, oil_gas_services: 2400000, hospitality: 85000, manufacturing: 420000, professional_services: 380000, ict: 290000, agriculture: 150000, energy: 1500000, construction: 900000 };
 const sig = () => `${config.senderName} — ${config.companyName}\n${config.companyTagline}\n${config.companyWebsite}`;
 const optOut = 'If now isn\u2019t right, reply "stop" and I\u2019ll keep you off the list.';
@@ -69,8 +72,9 @@ ${sig()}`;
 function bodyFor(lead) {
   return lead.relationship === 'partner_or_client' ? partnerBody(lead) : directClientBody(lead);
 }
-function subjectFor(lead) {
-  if (lead.relationship === 'partner_or_client') return `Your clients and the MBS window`.slice(0, 78);
+function subjectFor(lead, variant = 'A') {
+  if (lead.relationship === 'partner_or_client') return (variant === 'B' ? `The MBS window for your client base` : `Your clients and the MBS window`).slice(0, 78);
+  if (variant === 'B') return `${lead.company} — a January 2027 question`.slice(0, 78);
   const seed = { tin_mismatch_rejections: 'the TIN-mismatch invoice problem at', input_vat_unclaimed: 'your unclaimed input VAT at', hmo_claims_backlog: 'the HMO claims backlog at', e_invoice_rejections: 'e-invoice rejections at', wht_credit_lost: 'lost WHT credits at', wht_credit_certificates: 'WHT credit certificates at', demurrage: 'demurrage vs documentation at', fuel_cost_claims: 'fuel-cost claims at', excluded_from_small_co_relief: 'the small-company-relief exclusion at', vat_reclaim: 'VAT reclaims at' }[lead.pain_signals?.[0]] || 'Your NRS exposure at';
   return `${seed.charAt(0).toUpperCase()}${seed.slice(1)} ${lead.company}`.slice(0, 78);
 }
@@ -83,7 +87,8 @@ export async function draftOutbound({ limit = 20, stage = 'scored' } = {}) {
     if (lead.icp_verdict === 'disqualified-or-smallco' && lead.icp_score < 30) continue;
     if ((lead.drafts || []).some(d => d.kind === 'cold' && d.status !== 'rejected')) continue;
     if (!lead.contact_email) { lead.stage = 'needs_contact'; logEvent({ kind: 'copywriter.needs_contact', lead: lead.company }); continue; }
-    const subject = subjectFor(lead);
+    const variant = variantFor(lead);
+    const subject = subjectFor(lead, variant);
     let body = bodyFor(lead);
     if (config.llmProvider !== 'none' && config.llmApiKey) {
       try {
@@ -91,9 +96,10 @@ export async function draftOutbound({ limit = 20, stage = 'scored' } = {}) {
         if (out && !contentViolation(out) && out.length > 120) body = out.trim();
       } catch (e) { /* keep deterministic draft */ }
     }
-    const draft = { id: `draft_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, kind: 'cold', lead_id: lead.id, to: lead.contact_email || '', subject, body, status: 'pending_approval', created_at: new Date().toISOString() };
+    const draft = { id: `draft_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, kind: 'cold', lead_id: lead.id, to: lead.contact_email || '', subject, body, status: 'pending_approval', variant, created_at: new Date().toISOString() };
     lead.drafts.push(draft); lead.stage = 'drafted';
-    pending.push({ lead: lead.company, id: draft.id, to: draft.to, score: lead.icp_score });
+    pending.push({ lead: lead.company, id: draft.id, to: draft.to, score: lead.icp_score, variant });
+    logEvent({ kind: 'copywriter.drafted', lead: lead.company, variant });
   }
   saveLeads(leads); logEvent({ kind: 'copywriter.run', pending: pending.length });
   return { pending, leads };

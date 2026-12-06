@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { config } from '../config.mjs';
 import { loadLeads, saveLeads, logEvent } from '../store.mjs';
+import { fetchRules, robotsAllows } from '../politeness.mjs';
 // Role inboxes that typically reach a finance/admin gatekeeper — preferred for cold B2B.
 const PREFERRED = /info|enquiries|enquiry|contact|finance|accounts|tax|admin|office|hello|enquiries-finance/i;
 const AVOID = /no-?reply|noreply|newsletter|careers?|jobs|hr@|press|media|sales|marketing|support|help|abuse|unsubscribe/i;
@@ -39,10 +40,14 @@ export async function enrichLeads({ limit = 50, web = false } = {}) {
     const domain = lead.domain || (lead.website ? new URL(lead.website.startsWith('http') ? lead.website : `https://${lead.website}`).hostname.replace(/^www\./, '') : '');
     let found = lead.contact_email ? [lead.contact_email] : [];
     let sourceUrl = lead.email_source || '';
+    let robotsBlocked = 0;
     if (lead.website) {
       const base = lead.website.startsWith('http') ? lead.website : `https://${lead.website}`;
+      const rules = await fetchRules(base);
+      let robotsBlocked = 0;
       for (const path of CONTACT_PATHS) {
         if (found.length) break;
+        if (!robotsAllows(rules, path)) { robotsBlocked++; continue; }
         try {
           const html = await politeFetch(new URL(path, base).href);
           const mailto = [...html.matchAll(MAILTO_RE)].map(m => m[1]);
@@ -70,9 +75,9 @@ export async function enrichLeads({ limit = 50, web = false } = {}) {
       results.push({ company: lead.company, status: 'found', email: lead.contact_email });
       logEvent({ kind: 'enricher.found', lead: lead.company, email: lead.contact_email });
     } else {
-      lead.email_status = 'needs_manual_contact';
-      results.push({ company: lead.company, status: 'needs_manual_contact' });
-      logEvent({ kind: 'enricher.miss', lead: lead.company });
+      lead.email_status = robotsBlocked === CONTACT_PATHS.length ? 'robots_disallowed' : 'needs_manual_contact';
+      results.push({ company: lead.company, status: lead.email_status });
+      logEvent({ kind: robotsBlocked === CONTACT_PATHS.length ? 'enricher.robots_disallowed' : 'enricher.miss', lead: lead.company });
     }
   }
   saveLeads(leads);
