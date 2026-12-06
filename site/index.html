@@ -159,7 +159,7 @@ details p{margin-top:.4rem;font-size:.92rem;color:var(--muted)}
       <input id="leadEmail" type="email" placeholder="Work email" required aria-label="Work email" style="margin-bottom:.45rem">
       <textarea id="leadNote" rows="2" placeholder="Anything we should look at first? (optional)" aria-label="Note"></textarea>
       <button class="btn btn-primary" type="button" id="bookBtn">Request the one-page audit →</button>
-      <a class="btn btn-ghost wa-btn" id="waCta" href="#" target="_blank" rel="noopener" style="width:100%;text-align:center;margin-top:.45rem;text-decoration:none">Message Olabode on WhatsApp →</a>
+      <a class="btn btn-ghost wa-btn" id="waCta" href="#" target="_blank" rel="noopener" style="width:100%;text-align:center;margin-top:.45rem;text-decoration:none">Or message Olabode on WhatsApp — +234 810 757 0878 →</a>
       <p class="notice" id="sentNote" style="display:none;color:var(--green);font-weight:600">Got it — opening your mail app. If nothing opens, email us directly and mention this result.</p>
     </div>
   </form>
@@ -219,7 +219,7 @@ details p{margin-top:.4rem;font-size:.92rem;color:var(--muted)}
 <footer>
   <div class="wrap">
     <strong>ITECH GROUPS NIGERIA</strong> · Tax Ops Recovery<br>
-    <span id="footLine">Lagos, Nigeria · Olabode Ilesanmi, Founder</span><br>
+    <span id="footLine">Lagos, Nigeria · Olabode Ilesanmi, Founder · WhatsApp +234 810 757 0878</span><br>
     Not legal or tax advice; NRS has final say. This page collects only what you type into it; we don’t set marketing-tracking cookies. Your details are processed under NDPA 2023. “Compliance first, recovery second.”
   </div>
 </footer>
@@ -230,8 +230,9 @@ details p{margin-top:.4rem;font-size:.92rem;color:var(--muted)}
 const ITECH = {
   person: 'Olabode Ilesanmi',
   company: 'ITECH GROUPS NIGERIA',
-  receivingEmail: '',   // e.g. 'olabode@itechgroupsng.com' — leave blank to disable mailto
-  whatsappNumber: '',   // e.g. '2348012345678' — the wa.me link is built automatically
+  displayPhone: '+234 810 757 0878',   // shown publicly
+  whatsappNumber: '2348107570878',     // wa.me target (same line)
+  receivingEmail: '',                  // deliberately blank: no public email on the page
 };
 // --------------------------------------
 const clamp01 = x => Math.max(0, Math.min(1, x));
@@ -299,20 +300,19 @@ function buildMailBody() {
   ].join('\n');
 }
 $('bookBtn').addEventListener('click', function () {
-  const email = ITECH.receivingEmail.trim();
-  if (email) {
-    const subject = encodeURIComponent("ITECH exposure check — " + ($('leadCompany').value || 'new lead'));
-    window.location.href = 'mailto:' + email + '?subject=' + subject + '&body=' + encodeURIComponent(buildMailBody());
-    $('sentNote').style.display = 'block';
+  const msg = buildMailBody();
+  if (ITECH.whatsappNumber) {
+    window.open('https://wa.me/' + ITECH.whatsappNumber + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+    $('sentNote').textContent = 'Opening WhatsApp with your result — just hit send.';
   } else {
-    console.log(buildMailBody());
-    $('sentNote').textContent = 'No booking inbox is configured yet. Please copy this result and reply to the outreach email you received from Olabode Ilesanmi (ITECH GROUPS NIGERIA).';
-    $('sentNote').style.display = 'block';
+    navigator.clipboard.writeText(msg).catch(() => {});
+    $('sentNote').textContent = 'Result copied to clipboard. Send it to ITECH via WhatsApp at ' + ITECH.displayPhone + '.';
   }
+  $('sentNote').style.display = 'block';
 });
 (function wireWhatsApp() {
   const n = (ITECH.whatsappNumber || '').replace(/\D/g, '');
-  if (n) { const a = $('waCta'); a.href = 'https://wa.me/' + n + '?text=' + encodeURIComponent('Hello Olabode — I used the 60-second ITECH exposure check and want the one-page audit.'); a.style.display = 'block'; }
+  if (n) { const a = $('waCta'); a.href = 'https://wa.me/' + n + '?text=' + encodeURIComponent('Hello Olabode — I used the 60-second ITECH exposure check and want the one-page audit for my company.'); a.style.display = 'block'; }
 })();
 </script>
 </body>
