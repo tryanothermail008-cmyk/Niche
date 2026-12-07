@@ -93,7 +93,7 @@ export async function autopilot({ csv, web = false, draftLimit = 10, cap } = {})
       outcomes.push({ id: draft.id, action: 'cap_reached', cap: capN });
       break;
     }
-    const ok = assertSendable(draft, lead);
+    const ok = await assertSendable(draft, lead);
     if (!ok.ok) {
       logEvent({ kind: 'autopilot.ineligible', draft: draft.id, lead: lead.company, problems: ok.problems });
       outcomes.push({ id: draft.id, action: 'ineligible', problems: ok.problems });

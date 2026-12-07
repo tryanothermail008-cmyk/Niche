@@ -21,14 +21,16 @@ export async function approveDraft(id, { execute = false, now = new Date() } = {
   const lead = leads.find(l => (l.drafts || []).some(d => d.id === id));
   if (!lead) return { ok: false, error: `Draft ${id} not found` };
   const draft = lead.drafts.find(d => d.id === id);
-  const gate = assertSendable(draft, lead);
-  if (!gate.ok) { audit({ agent: 'sender', action: 'send_blocked', target: lead.id, inputs: [{ ref: id, source: draft.kind }], output: 'compliance guard blocked', ruleChecks: { passed: [], failed: gate.problems }, approval: { status: 'blocked', approver: null } }); return { ok: false, error: 'Compliance guard blocked send', problems: gate.problems }; }
   if (execute) {
     const gov = assertGovernorOk(now);
     if (!gov.ok) {
       audit({ agent: 'sender', action: 'send_blocked', target: lead.id, inputs: [{ ref: id, source: draft.kind }], output: gov.reason, ruleChecks: { passed: [], failed: ['governor'] }, approval: { status: 'blocked', approver: 'founder' } });
       return { ok: false, error: `Governor blocked the send: ${gov.reason}` };
     }
+  }
+  const gate = await assertSendable(draft, lead);
+  if (!gate.ok) { audit({ agent: 'sender', action: 'send_blocked', target: lead.id, inputs: [{ ref: id, source: draft.kind }], output: 'compliance guard blocked', ruleChecks: { passed: [], failed: gate.problems }, approval: { status: 'blocked', approver: null } }); return { ok: false, error: 'Compliance guard blocked send', problems: gate.problems }; }
+  if (execute) {
     const safe = assertSafeSend();
     if (!safe.ok) { // dry-run or missing creds: record as approved, not sent
       draft.status = 'approved_dryrun'; draft.decided_at = new Date().toISOString();

@@ -19,21 +19,21 @@ test('guard blocks banned phrases', () => {
   assert.ok(contentViolation('We hide income from NRS'));
   assert.ok(!contentViolation('We help you stay compliant with the NRS'));
 });
-test('sendable requires opt-out line', () => {
+test('sendable requires opt-out line', async () => {
   const d = { subject: 'Your e-invoice rejections at Acme', body: 'Body without opt out' };
-  const gate = assertSendable(d, { opted_out: false });
+  const gate = await assertSendable(d, { opted_out: false }, { skipDomainCheck: true });
   assert.equal(gate.ok, false);
   assert.ok(gate.problems.some(p => /opt-out/.test(p)));
 });
-test('opt-out beats everything', () => {
+test('opt-out beats everything', async () => {
   const d = { subject: 'Hi there and hello', body: 'Paragraph.\n\nReply "stop" to opt out.' };
-  const gate = assertSendable(d, { opted_out: true });
+  const gate = await assertSendable(d, { opted_out: true }, { skipDomainCheck: true });
   assert.equal(gate.ok, false);
 });
 
-test('sendable requires a plausible recipient', () => {
+test('sendable requires a plausible recipient', async () => {
   const d = { subject: 'Your invoices and the NRS window', body: 'Body line.\n\nReply "stop" to opt out.', to: '' };
-  const gate = assertSendable(d, { opted_out: false });
+  const gate = await assertSendable(d, { opted_out: false }, { skipDomainCheck: true });
   assert.equal(gate.ok, false);
   assert.ok(gate.problems.some(p => /recipient/.test(p)));
 });
@@ -100,7 +100,7 @@ test('send guard blocks suppressed recipient even with opt-out line present', as
   fs.rmSync('/tmp/agent-ops-test-data/suppression.json', { force: true });
   sup.addSuppression({ scope: 'address', value: 'finance@blocked.test', reason: 'optout', source: 'test' });
   const d = { to: 'finance@blocked.test', subject: 'Your invoices and the NRS window', body: 'Paragraph here.\n\nReply "stop" to opt out.' };
-  const gate = assertSendable(d, { opted_out: false, company: 'Blocked Co' });
+  const gate = await assertSendable(d, { opted_out: false, company: 'Blocked Co' }, { skipDomainCheck: true });
   assert.equal(gate.ok, false);
   assert.ok(gate.problems.some(p => /suppressed/.test(p)));
   fs.rmSync('/tmp/agent-ops-test-data/suppression.json', { force: true });
@@ -309,4 +309,69 @@ test('approve --execute cap-exhausted day blocked (5 sends today) even mid-week'
   process.env.DRY_RUN = 'true'; delete process.env.APPROVAL_REQUIRED; delete process.env.SMTP_HOST; delete process.env.SMTP_USER; delete process.env.SMTP_PASS;
   fs4.rmSync('/tmp/agent-ops-test-data/leads.json', { force: true });
   fs4.rmSync('/tmp/agent-ops-test-data/audit.jsonl', { force: true });
+});
+
+// --- Phase 1 step 5: content/destination send guards — figures sourced, DNS-authenticated domain, physical address, no guarantees ---
+test('figures: dossier number allowed; labelled estimate allowed; flat unlabelled figure blocked', async () => {
+  const { assertSendable } = await import('../src/guard.mjs');
+  const lead = { opted_out: false, dossier: { facts: ['Sector: healthcare · Turnover: ₦2,400,000,000 · Staff: 180 · Invoices/month: 1400'] } };
+  const okBody = 'Hi Ada — your turnover of ₦2,400,000,000 with ~1400 invoices a month is why this matters.\n\nReply "stop" to opt out.\n\nITECH Groups Nigeria, 12 Broad Street, Lagos';
+  process.env.COMPANY_ADDRESS = 'ITECH Groups Nigeria, 12 Broad Street, Lagos';
+  let g = await assertSendable({ to: 'a@x.ng', subject: 'Your NRS exposure at TestCov', body: okBody, kind: 'cold' }, lead, { skipDomainCheck: true });
+  assert.equal(g.ok, true, JSON.stringify(g.problems));
+  const badBody = 'Hi Ada — you are haemorrhaging ₦87,500,000 a year to rejections.\n\nReply "stop" to opt out.\n\nITECH Groups Nigeria, 12 Broad Street, Lagos';
+  g = await assertSendable({ to: 'a@x.ng', subject: 'Your NRS exposure at TestCov', body: badBody, kind: 'cold' }, lead, { skipDomainCheck: true });
+  assert.equal(g.ok, false);
+  assert.ok(g.problems.some(p => /unsourced figure/.test(p)));
+  const estBody = 'Hi Ada — our rough estimate of yearly exposure is ₦87,500,000 (an estimate; method: 5% rejection rate).\n\nReply "stop" to opt out.\n\nITECH Groups Nigeria, 12 Broad Street, Lagos';
+  g = await assertSendable({ to: 'a@x.ng', subject: 'Your NRS exposure at TestCov', body: estBody, kind: 'cold' }, lead, { skipDomainCheck: true });
+  assert.equal(g.ok, true, JSON.stringify(g.problems));
+  delete process.env.COMPANY_ADDRESS;
+});
+
+test('first touch over 120 words is blocked', async () => {
+  process.env.COMPANY_ADDRESS = 'ITECH Groups Nigeria, 12 Broad Street, Lagos';
+  const { assertSendable } = await import('../src/guard.mjs');
+  const longBody = ('word '.repeat(130).trim() + '.\n\nReply "stop" to opt out.\n\nITECH Groups Nigeria, 12 Broad Street, Lagos');
+  const g = await assertSendable({ to: 'a@x.ng', subject: 'Your NRS exposure at TestCov', body: longBody, kind: 'cold' }, { opted_out: false, dossier: {} }, { skipDomainCheck: true });
+  assert.equal(g.ok, false);
+  assert.ok(g.problems.some(p => /120 words/.test(p)));
+  delete process.env.COMPANY_ADDRESS;
+});
+
+test('guarantee language and urgency banned in outbound', async () => {
+  process.env.COMPANY_ADDRESS = 'ITECH Groups Nigeria, 12 Broad Street, Lagos';
+  const { contentViolation } = await import('../src/guard.mjs');
+  assert.ok(contentViolation('We guarantee recovery of your input VAT'));
+  assert.ok(contentViolation('Act now — offer expires Friday'));
+  assert.ok(contentViolation('This is risk-free'));
+  assert.ok(contentViolation('100% recovery guaranteed'));
+  assert.ok(!contentViolation('Lawful recovery is possible; we never promise outcomes'));
+  delete process.env.COMPANY_ADDRESS;
+});
+
+test('domain authentication: SPF+DMARC present → ok; missing → blocked; placeholder → blocked', async () => {
+  const { assertDomainAuthenticated } = await import('../src/guard.mjs');
+  const okResolver = async (name) => name.startsWith('_dmarc.') ? ['v=DMARC1; p=quarantine'] : ['v=spf1 include:mail.example -all'];
+  const noDmarc = async (name) => name.startsWith('_dmarc.') ? [] : ['v=spf1 -all'];
+  const nx = async () => { throw new Error('ENOTFOUND'); };
+  assert.equal((await assertDomainAuthenticated('founder@itech.ng', { resolveTxt: okResolver })).ok, true);
+  assert.equal((await assertDomainAuthenticated('founder@itech.ng', { resolveTxt: noDmarc })).ok, false);
+  assert.equal((await assertDomainAuthenticated('founder@itech.ng', { resolveTxt: nx })).ok, false);
+  assert.equal((await assertDomainAuthenticated('founder@example.com', { resolveTxt: okResolver })).ok, false);
+});
+
+test('physical address absent from .env → sends blocked; present but not in body → blocked', async () => {
+  delete process.env.COMPANY_ADDRESS;
+  const { assertSendable } = await import('../src/guard.mjs');
+  const lead = { opted_out: false, dossier: { facts: [] } };
+  const body = 'Paragraph with no address.\n\nReply "stop" to opt out.';
+  let g = await assertSendable({ to: 'a@x.ng', subject: 'Your NRS exposure at TestCov', body, kind: 'cold' }, lead, { skipDomainCheck: true });
+  assert.equal(g.ok, false);
+  assert.ok(g.problems.some(p => /COMPANY_ADDRESS/.test(p)));
+  process.env.COMPANY_ADDRESS = 'ITECH Groups Nigeria, 12 Broad Street, Lagos';
+  g = await assertSendable({ to: 'a@x.ng', subject: 'Your NRS exposure at TestCov', body, kind: 'cold' }, lead, { skipDomainCheck: true });
+  assert.equal(g.ok, false);
+  assert.ok(g.problems.some(p => /does not contain the configured sender physical address/.test(p)));
+  delete process.env.COMPANY_ADDRESS;
 });
