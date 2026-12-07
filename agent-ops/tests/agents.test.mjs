@@ -583,3 +583,36 @@ test('demotion fires an escalation alert (governor → founder, 15 min tier)', a
   fs7.rmSync('/tmp/agent-ops-test-data/state.json', { force: true });
   fs7.rmSync('/tmp/agent-ops-test-data/alerts.jsonl', { force: true });
 });
+
+// --- Phase 1 step 10: learner bounded to the three channels (Rules §Improvement framework; Channel 3 = founder only) ---
+test('Channel 1 scope gate refuses anything beyond faqBoost/*', async () => {
+  const { assertChannel1Scope } = await import('../src/agents/learn.mjs');
+  assertChannel1Scope({ faqBoost: { Pricing: 2 }, generated_at: 'x', stats: {}, history: [] });
+  assert.throws(() => assertChannel1Scope({ faqBoost: {}, guard_rules: [], }), /scope violation/i);
+  assert.throws(() => assertChannel1Scope({ cap: 100 }), /scope violation/i);
+});
+
+test('below evidence thresholds the learner proposes hypotheses only, never recommendations', async () => {
+  const fs8 = await import('node:fs');
+  fs8.rmSync('/tmp/agent-ops-test-data/leads.json', { force: true });
+  fs8.rmSync('/tmp/agent-ops-test-data/events.jsonl', { force: true });
+  const { analyze } = await import('../src/agents/learn.mjs');
+  const a = analyze();
+  for (const p of a.proposals) {
+    if (p.channel === 2) assert.ok(false, `Channel-2 proposal emitted below thresholds: ${p.suggested}`);
+    assert.equal(p.status, 'PROPOSED');
+    assert.ok(p.observed && p.suggested && p.why && p.risks && p.test && p.undo, 'six-field proposal format');
+  }
+});
+
+test('learn --apply writes only Channel-1 keys; learn --revert removes them', async () => {
+  const fs8 = await import('node:fs');
+  const fp = '/tmp/agent-ops-test-data/learning.json';
+  fs8.rmSync(fp, { force: true });
+  const { learn, loadLearning } = await import('../src/agents/learn.mjs');
+  learn({ apply: true });
+  const d = loadLearning();
+  for (const k of Object.keys(d)) assert.ok(['faqBoost', 'generated_at', 'stats', 'history'].includes(k), `unexpected key ${k}`);
+  learn({ revert: true });
+  assert.equal(loadLearning(), null);
+});
