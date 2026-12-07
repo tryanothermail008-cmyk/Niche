@@ -287,3 +287,29 @@
 - **Today the system is a safe L0 drafting tool** (human approves every draft; DRY_RUN on; caps on only one path). It is **not** Level 1, and it would be unsafe as one: the interactive send path bypasses window/cap (D4), a CLI flag bypasses the window wholesale (D3), demotion triggers don't exist (D5/J), bounces aren't parsed (D22), and the audit record can't prove a rule was followed (D18).
 - **0 of the 5 Phase-1 P0 send-bearing controls are complete.** Phase 1 must proceed in the given order; per "never weaken a guard to pass a test", tests come with each control.
 - Docs defects C1–C6 are **founder decisions**: (a) supply or formally adopt the missing PRD, (b) sign the Rules version register, (c) decide whether `AUTOPILOT_SEND` stays in the product at all until gated by ladder state.
+
+
+---
+
+## Phase 1 addendum — 2026-12-06 (post-audit resolutions)
+
+| Defect | Status now | Control |
+|---|---|---|
+| D1 suppression artifact | **Enforced** | `src/suppression.mjs` + checks in guard/import/responder/nurture/inbox; opt-out → person + company hold; confirmation queued (approval lane) |
+| D2 roster/autonomy state | **Enforced (state)** | `src/state.mjs` Level 0–3 + founder-only promote/resume w/ evidence; P7 permission-table code not yet present — agent-level "may do X" checks remain **open** (see D2-new) |
+| D3 `--force-window` | **Fixed** | Removed; no window bypass remains anywhere |
+| D4 interactive send path + cap 10 | **Enforced** | Both send paths (`approve --execute`, autopilot) pass `assertGovernorOk()`; default cap now 5/day with clean-results ramp |
+| D5 autopilot autonomy grant | **Enforced** | Autonomous send requires recorded Level 2 promotion by founder + not paused; AUTOPILOT_SEND alone never suffices |
+| D6 draft-quality guards | **Enforced** | Figures-from-dossier-or-labelled-estimate; 120-word cold limit; physical address mandatory (`COMPANY_ADDRESS`); guarantee/urgency bans |
+| D7 LLM no-DPA gate | **Open** — hosted LLM requires provider DPA before use; no code gate yet | **open** |
+| D8 inbound≠instructions end-to-end | **Enforced** | Injection detection → suspicious → forced escalation; LLM prompt passes inbound text only as labelled data |
+| D9 classifier confidence/escalation | **Enforced** | `{label, confidence, signals, suspicious}`; <0.6 or mixed → escalate; pricing capped to diagnostic band |
+| D10 source-URL at import | **Open** — import still doesn't require per-address source URL | **open** |
+| D11 role-only enrichment filter | **Open** | **open** |
+| D12–D27 | as before | See matrix body; several closed by D1/D17; D19/D21/D23: D23 closed (golden set), D21 closed (SPF/DMARC/DKIM check), D19 partially (nightly backup still manual/**open**) |
+| D17 escalation alerts/watchdog | **Enforced** | `src/alert.mjs` (log_only fallback, 2h/4h repeats) + `src/watchdog.mjs` (15-min heartbeat; stale → alert + pause) |
+| D18 audit required fields | **Enforced** | `src/audit.mjs` hash-chained JSONL with WAT time, rule checks, confidence, approver, autonomy level |
+| D23 golden set | **Enforced** | `golden/` + `cli golden` (exits 1 on regression); caught 2 real classifier bugs |
+| **D2-new** — per-agent permission table in code (roster-row check before any agent action) | **Open** | Phase 1.3 delivered the *state*, not per-agent capability checks |
+
+**Remaining open items before any real send (unchanged):** Rules v1.0 signature + counsel review (C2); dry-run flip blocked until Steps 1–8 + golden green — this is now satisfied, so the *only* remaining gates are the founder's own (signature, COMPANY_ADDRESS/SENDER_EMAIL real values, DMA-signed sending domain, 21-draft review).

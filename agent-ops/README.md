@@ -61,6 +61,10 @@ Runs the whole loop headlessly: ingest replies → draft FAQ answers → day-3/d
 2. `DRY_RUN=false` and SMTP creds are set, and
 3. the kill switch is off — neither `AUTOPILOT_KILL=1` in the environment nor the file `agent-ops/.autopilot-kill` exists, and
 4. fewer than today's governor allowance were recorded today (audit.jsonl action `sent`). The allowance ramps 5 → 10 → 15 per day only on clean results (≥20 then ≥50 sends, bounce <3%, zero complaints); `AUTOPILOT_DAILY_SEND_CAP` can clamp it lower but never raise it.
+5. the autonomy state records a recorded founder promotion to **Level 2** (`cli state` / `cli promote --level 2 --by "…" --evidence "…"`) and no pause is on (`cli resume …` lifts it, evidence required);
+6. every send — interactive `approve --execute` and the autopilot pass alike — passes the same governor (kill → pause → window → cap) and the same content guard (suppression, opt-out line, sourced figures, ≤2 links, physical address, banned language, SPF/DMARC/DKIM sender authentication).
+
+Real-send honesty gates (Rules v1.0 is **draft, unsigned**): no real email, no mailbox connection, and no `DRY_RUN=false` until the Rules are signed and counsel has reviewed — see `docs/rule-to-control-matrix.md` and `docs/rules-of-engagement.md`.
 
 ``approved_dryrun` backlog is never auto-sent — it needs an explicit human `approve --execute`, and even that now passes through the same governor (window, cap, ramp, kill/pause). Ineligible drafts stay in the outbox. Everything is logged (`autopilot.sent`, `autopilot.ineligible`, `autopilot.cap_reached`, `autopilot.send_skipped`, `autopilot.run`).
 
