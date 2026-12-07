@@ -1,4 +1,9 @@
-# PRD — TaxOps Recovery & AgentOps
+# PRD — SUPERSEDED — do not rely on this document
+**Superseded 2026-12-06 by `docs/PRD-taxops-agentops.md` (the founder-supplied instrument of record). This file is retained for history only. Nothing below this banner is current.**
+
+---
+
+# PRD — TaxOps Recovery & AgentOps (historical v0.1)
 **Product Requirements Document · ITECH GROUPS NIGERIA · Tax Ops Recovery**
 **Status: Draft v0.1 for founder review · 2026-12-06 · Owner: Olabode Ilesanmi, Founder**
 **Companion docs:** `docs/agents.md` (agent inventory) · `docs/email-setup.md` (mail infrastructure) · `knowledge/faq.md` (playbook) · `docs/taxops-target-list.md` (FY2025 factsheet & target list, in repo wiki) · public funnel: `itech-nrs-exposure-check.vercel.app`
