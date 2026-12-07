@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ITECH GROUPS NIGERIA — NRS Penalty Exposure Calculator (NTAA 2025 ss.103/104)</title>
+<meta name="description" content="Estimate your exposure under the Nigeria Tax Administration Act 2025: NTAA s.103 (₦1,000,000 first day + ₦10,000/day for e-invoicing failures) and s.104 (₦200,000 + 100% of tax due + MPR interest). Editable inputs, computed in your browser, no data leaves the page.">
+<meta name="theme-color" content="#14532d">
+<meta name="color-scheme" content="light">
+<link rel="canonical" href="https://itech-nrs-exposure-check.vercel.app/penalty-calculator.html">
+<meta property="og:title" content="ITECH GROUPS NIGERIA — NRS Penalty Exposure Calculator">
+<meta property="og:description" content="NTAA 2025 ss.103/104: what e-invoicing non-compliance costs, in naira. 60 seconds, computed in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://itech-nrs-exposure-check.vercel.app/penalty-calculator.html">
+<meta property="og:image" content="https://itech-nrs-exposure-check.vercel.app/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ITECH GROUPS NIGERIA — NRS Penalty Exposure Calculator">
+<meta name="twitter:description" content="NTAA 2025 ss.103/104 penalty exposure, estimated in naira, in your browser.">
+<meta name="twitter:image" content="https://itech-nrs-exposure-check.vercel.app/og-image.jpg">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27><text y=%27.9em%27 font-size=%2790%27>🛡️</text></svg>">
+<link rel="stylesheet" href="/penalty.css">
+<script defer src="/analytics.js"></script>
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <a class="logo" href="/">ITECH GROUPS<small>NIGERIA · TAX OPS RECOVERY</small></a>
+    <a class="back" href="/">← 60-second exposure check</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="hero">
+    <span class="badge">NTAA 2025 · s.103 · s.104 · enforcement live</span>
+    <h1>What non-compliance costs, in naira.</h1>
+    <p class="sub">The NRS now clears your invoices in real time. This calculator estimates the statutory penalties for failing to route supplies through the fiscalisation system — <span class="k">s.103</span> (technology deployment) and <span class="k">s.104</span> (unfiscalised supplies) — plus the input-VAT denial risk under NTA s.156. Editable inputs; everything computed in your browser; nothing leaves this page.</p>
+  </div>
+
+  <div class="grid">
+    <!-- INPUTS -->
+    <form class="card" onsubmit="return false" autocomplete="off">
+      <h2 style="color:var(--green);font-size:1.1rem;margin-bottom:.2rem">Your exposure inputs</h2>
+      <p class="hint">Pick your enforcement cohort (auto-fills day/month counts), then adjust.</p>
+
+      <label>1) Enforcement cohort</label>
+      <div class="cohorts" role="group" aria-label="Enforcement cohort">
+        <button type="button" data-cohort="large">Large ≥ ₦5bn — live 1 Jul 2026</button>
+        <button type="button" data-cohort="medium">Medium ₦1–5bn — Jan–Mar 2027</button>
+        <button type="button" data-cohort="emerging">Emerging &lt; ₦1bn — Jul 2027</button>
+      </div>
+      <p class="hint" id="cohortNote">Large taxpayers (≥ ₦5bn): enforcement opened 1 July 2026.</p>
+
+      <label for="days">2) Days non-compliant (s.103)</label>
+      <input id="days" type="number" min="0" step="1" inputmode="numeric" value="0">
+      <p class="hint">Counted from your enforcement date to today. First day ₦1,000,000; each day after, ₦10,000.</p>
+
+      <label for="months">3) Months non-compliant (s.104)</label>
+      <input id="months" type="number" min="0" step="1" inputmode="numeric" value="0">
+      <p class="hint">Months your supplies went unfiscalised or were rejected unchecked.</p>
+
+      <label for="monthlyVat">4) Average monthly VAT remitted (₦)</label>
+      <input id="monthlyVat" type="number" min="0" step="1000" inputmode="numeric" placeholder="e.g. 8,500,000">
+      <p class="hint">Or leave blank and fill turnover instead:</p>
+
+      <label for="monthlyTurnover">5) …or average monthly turnover (₦)</label>
+      <input id="monthlyTurnover" type="number" min="0" step="1000" inputmode="numeric" placeholder="e.g. 110,000,000">
+      <p class="hint">We take VAT = turnover × 7.5% when the VAT field is empty.</p>
+
+      <label for="mpr">6) CBN Monetary Policy Rate — MPR (%)</label>
+      <input id="mpr" type="number" min="0" step="0.25" inputmode="decimal" value="27.5">
+      <p class="hint">Default 27.5% — verify the current CBN rate; s.104 interest is charged at it.</p>
+    </form>
+
+    <!-- OUTPUT -->
+    <div class="card" aria-live="polite">
+      <h2 style="color:var(--green);font-size:1.1rem;margin-bottom:.5rem">Estimated exposure</h2>
+
+      <div class="out-row"><span>s.103 — first day</span><span id="s103first">₦0</span></div>
+      <div class="out-row"><span>s.103 — subsequent days</span><span id="s103days">—</span></div>
+      <div class="out-row"><span>s.103 subtotal</span><span id="s103total">₦0</span></div>
+
+      <div class="out-row" style="margin-top:.4rem"><span>s.104 — fixed</span><span id="s104fixed">₦0</span></div>
+      <div class="out-row"><span>s.104 — 100% of tax due</span><span id="s104tax">—</span></div>
+      <div class="out-row"><span>s.104 — interest at MPR</span><span id="s104interest">—</span></div>
+      <div class="out-row"><span>s.104 subtotal</span><span id="s104total">₦0</span></div>
+
+      <div class="out-total"><span>Estimated total exposure</span><span id="grandTotal">₦0</span></div>
+
+      <p class="warn"><strong>Separate cash loss, not in the total:</strong> <span id="inputVatNote">—</span></p>
+
+      <a class="btn btn-primary" id="waCta" href="https://wa.me/2348107570878" target="_blank" rel="noopener">Send these numbers to Olabode on WhatsApp →</a>
+      <a class="btn btn-ghost" href="/">Run the 60-second exposure check →</a>
+      <p class="wa-note">Sends your inputs prefilled to ITECH GROUPS NIGERIA on WhatsApp. Nothing is transmitted until you tap send. Your message is processed under NDPA 2023 — see our <a href="/privacy.html" style="color:#14532d;font-weight:600">Privacy Notice</a>.</p>
+      <p class="notice">Estimates only. Computed from published summaries of NTAA 2025 ss.103/104 (as at Dec 2026) using simple-interest accrual on unpaid tax (month-by-month). NRS and CBN decide actual assessments; penalties may be mitigated on disclosure/regularisation; this is not legal or tax advice. Verify MPR and current rates with CBN/NRS before relying on any figure. ITECH does not and will not advise evasion.</p>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <strong>ITECH GROUPS NIGERIA</strong> · Tax Ops Recovery<br>
+    Lagos, Nigeria · Olabode Ilesanmi, Founder · WhatsApp +234 810 757 0878<br>
+    Rules reviewed December 2026. Not legal or tax advice; NRS has final say. Anonymous, cookie-less page analytics (Vercel Web Analytics). No result is stored or transmitted — computation happens in your browser. <a href="/privacy.html" style="color:#14532d;font-weight:600">Privacy Notice</a>.
+  </div>
+</footer>
+
+<script src="/penalty-calculator.js" defer></script>
+</body>
+</html>

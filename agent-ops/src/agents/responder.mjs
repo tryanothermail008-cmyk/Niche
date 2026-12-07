@@ -1,0 +1,60 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { config } from '../config.mjs';
+import { loadLeads, saveLeads, logEvent } from '../store.mjs';
+import { sanitiseFacts, needsHuman, enforceUnsubscribe } from '../guard.mjs';
+import { complete } from '../llm.mjs';
+import { loadLearning } from './learn.mjs';
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const readFaq = () => { try { return fs.readFileSync(path.join(HERE, '..', '..', 'knowledge', 'faq.md'), 'utf8'); } catch { return ''; } };
+const tokens = (s) => String(s || '').toLowerCase().match(/[a-z]{4,}/g) || [];
+const firstNameOf = (lead) => (lead.contact_name || '').trim().split(/\s+/)[0] || 'there';
+function bestFaqSection(question) {
+  const text = readFaq();
+  const q = new Set(tokens(question));
+  const learned = (loadLearning()?.faqBoost) || {};
+  let best = { score: 0, title: '', body: '' };
+  for (const m of text.matchAll(/## (.+?)\n([\s\S]*?)(?=\n## |$)/g)) {
+    const sec = new Set(tokens(m[1] + ' ' + m[2]));
+    let hit = 0; for (const t of q) if (sec.has(t)) hit++;
+    hit += Number(learned[m[1].trim()] || 0); // learned outcome boost (learn --apply), max +3
+    if (hit > best.score) best = { score: hit, title: m[1], body: m[2].trim() };
+  }
+  return best;
+}
+export async function draftAnswers({ limit = 20 } = {}) {
+  const leads = loadLeads(); const pending = [];
+  for (const lead of leads) {
+    if (pending.length >= limit) break;
+    if (enforceUnsubscribe(lead)) continue;
+    const lastIn = [...(lead.thread || [])].reverse().find(m => m.direction === 'in');
+    if (!lastIn) continue;
+    if ((lead.drafts || []).some(d => d.kind === 'answer' && d.source_message_at === lastIn.at && d.status !== 'rejected')) continue;
+    const cls = lead.last_reply_class || 'question';
+    if (cls === 'optout') continue;
+    const escalate = !!needsHuman(lastIn.body) || cls === 'escalate_human';
+    const best = bestFaqSection(`${lastIn.body} ${cls}`);
+    let body;
+    if (cls === 'meeting') {
+      body = `Hi ${firstNameOf(lead)} — happy to talk. I can do Tuesday 10:00, Wednesday 14:30 or Thursday 09:30 WAT this week. Which suits?\n\n${config.senderName} — ${config.companyName}`;
+    } else if (escalate) {
+      body = `Hi ${firstNameOf(lead)} — this one needs a specialist on our side. I'm looping in our senior consultant and they will come back within one working day with a written answer.\n\n${config.senderName} — ${config.companyName}`;
+    } else {
+      const fact = best.title ? `On “${sanitiseFacts(best.title)}”:\n${sanitiseFacts(best.body).split('\n').slice(0, 8).join('\n')}` : 'Here is the honest answer based on our standard scope.';
+      body = `Hi ${firstNameOf(lead)},\n\n${fact}\n\nIf helpful, I can send the one-page exposure template so you can self-score rejections — just say so.\n\n${config.senderName} — ${config.companyName}`;
+      if (config.llmProvider !== 'none' && config.llmApiKey) {
+        try {
+          const out = await complete({ system: 'Answer a Nigerian finance leader concisely and truthfully using ONLY the provided FAQ. No invented numbers. Never legal advice or guarantees. Soft next step. Max 140 words.', user: `FAQ:\n${best.body}\n\nTheir message:\n${lastIn.body}`, maxTokens: 320 });
+          if (out && !needsHuman(out)) body = out.trim();
+        } catch { /* keep template */ }
+      }
+    }
+    const draft = { id: `ans_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, kind: 'answer', lead_id: lead.id, to: lead.contact_email || '', subject: `Re: ${'Nigeria TaxOps — ' + (best.title || 'your question')}`, body, status: 'pending_approval', source_message_at: lastIn.at, created_at: new Date().toISOString() };
+    lead.drafts.push(draft); lead.stage = 'answer_drafted';
+    pending.push({ id: draft.id, lead: lead.company, class: cls });
+    logEvent({ kind: 'responder.drafted', lead: lead.company, class: cls });
+  }
+  saveLeads(leads);
+  return { pending, leads };
+}

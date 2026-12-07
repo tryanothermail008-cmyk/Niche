@@ -1,0 +1,88 @@
+#!/usr/bin/env node
+import fs from 'node:fs'; import path from 'node:path';
+import { ensureDirs, logEvent } from './store.mjs';
+import { importCsv, discover } from './agents/prospecting.mjs';
+import { researchLeads } from './agents/research.mjs';
+import { enrichLeads } from './agents/enricher.mjs';
+import { scoreLeads } from './agents/scoring.mjs';
+import { draftOutbound } from './agents/copywriter.mjs';
+import { listPending, approveDraft, rejectDraft } from './agents/outbox.mjs';
+import { ingestReplies } from './agents/inbox.mjs';
+import { draftAnswers } from './agents/responder.mjs';
+import { bumps } from './agents/nurture.mjs';
+import { buildReport } from './agents/report.mjs';
+import { runPipeline } from './agents/orchestrator.mjs';
+import { autopilot } from './agents/autopilot.mjs';
+import { learn } from './agents/learn.mjs';
+import { onboard } from './agents/onboard.mjs';
+import { config } from './config.mjs';
+const args = process.argv.slice(2);
+const cmd = args[0] || 'help';
+const flag = (name) => { const i = args.findIndex(a => a === `--${name}`); if (i === -1) return undefined; const v = args[i + 1]; return (!v || v.startsWith('--')) ? true : v; };
+const posArg = (idx) => args[1 + idx] && !args[1 + idx].startsWith('--') ? args[1 + idx] : undefined;
+const json = (v) => console.log(JSON.stringify(v, null, 2));
+ensureDirs();
+if (cmd === 'help') {
+  console.log(`agent-ops — Nigeria TaxOps outbound agents (human approval by default; autonomous capped send via 'autopilot' when explicitly enabled)
+
+Commands:
+  init                                   Create data/, inbox/, outbox/, logs/
+  import <file.csv>                      Import Nigerian lead CSV
+  enrich [--limit N] [--web]             Source published contact emails (site fetch; --web adds search)
+  discover "<query>" [--web]             Create leads from search (needs BRAVE_API_KEY/SERPAPI_KEY + --web)
+  score                                  Score ICP fit and tiering
+  draft [--limit N]                      Draft cold emails (pending approval)
+  pipeline <file.csv> [--web] [--drafts N]  import→research→score→draft
+  autopilot [file.csv] [--web] [--drafts N] [--cap N] [--force-window]
+                                         Unattended full pass: ingest replies → draft answers → bumps → rescore → draft.
+                                         Sends (cap AUTOPILOT_DAILY_SEND_CAP, default 10) only when AUTOPILOT_SEND=true
+                                         AND DRY_RUN=false AND SMTP creds are set AND it is Mon–Fri 07:30–17:30 WAT
+                                         (override: --force-window). Kill switch: AUTOPILOT_KILL=1 or touch agent-ops/.autopilot-kill
+  outbox                                 List drafts awaiting approval
+  approve <draftId> [--execute]          Approve; --execute sends via SMTP only if DRY_RUN=false & creds set, else keeps as approved-dry-run
+  reject <draftId> --reason "..."        Reject a draft
+  ingest-reply [--dir path]              Ingest reply files from inbox/ (from .eml/.txt dumps)
+  answer [--limit N]                     Draft answers to classified replies (pending approval)
+  bumps                                  Draft day-3 / day-8 follow-ups (pending approval)
+  report                                 Build pipeline report into logs/
+  onboard <leadId|company> [--out file]  Write a client onboarding pack (engagement outline, NDPA/DPA, data checklist) into logs/
+  learn [--apply|--revert]               Learning report from every logged operation; --apply writes data/learning.json (Responder FAQ boost); --revert deletes it
+  dashboard                              Local ops console on 127.0.0.1:8787 (loopback only; serves lead PII — never deploy it)
+  demo                                   Full dry-run on data/sample-leads.csv
+  config                                 Print effective config (secrets redacted)
+`);
+  process.exit(0);
+}
+if (cmd === 'init') { json({ ok: true, dataDir: config.dataDir, inbox: config.inboxDir, outbox: config.outboxDir }); }
+else if (cmd === 'import') { const f = posArg(0); if (!f) throw new Error('csv path required'); const r = await importCsv(path.resolve(f)); json({ added: r.added, merged: r.merged, total: r.total }); }
+else if (cmd === 'discover') { json(await discover(posArg(0) || 'Nigeria private hospitals e-invoice Lagos', { web: !!flag('web'), limit: Number(flag('limit') || 10) })); }
+else if (cmd === 'enrich') { const r = await enrichLeads({ limit: Number(flag('limit') || 50), web: !!flag('web') }); json({ results: r.results.map(x => ({ company: x.company, status: x.status, email: x.email })) }); }
+else if (cmd === 'research') { const r = await researchLeads({ web: !!flag('web'), limit: Number(flag('limit') || 25) }); json({ updated: r.updated.length }); }
+else if (cmd === 'score') { json({ leads: scoreLeads().leads.map(l => ({ id: l.id, company: l.company, score: l.icp_score, verdict: l.icp_verdict })) }); }
+else if (cmd === 'draft') { json(await draftOutbound({ limit: Number(flag('limit') || 20) })); }
+else if (cmd === 'pipeline') { const r = await runPipeline({ csv: posArg(0) ? path.resolve(posArg(0)) : undefined, web: !!flag('web'), draftLimit: Number(flag('drafts') || 10) }); json({ csv: r.csv ? { added: r.csv.added, merged: r.csv.merged, total: r.csv.total } : null, researched: r.research?.updated?.length, scored: r.scoring?.leads?.length, drafted: r.drafts?.pending?.length, enrichedFound: (r.enrich?.results || []).filter(x => x.status === 'found').length, bumps: r.bumps?.pending }); }
+else if (cmd === 'autopilot') { const r = await autopilot({ csv: posArg(0) ? path.resolve(posArg(0)) : undefined, web: !!flag('web'), draftLimit: Number(flag('drafts') || 10), cap: flag('cap') !== undefined ? Number(flag('cap')) : undefined, ignoreWindow: !!flag('force-window') }); json(r); }
+else if (cmd === 'outbox') { json(listPending()); }
+else if (cmd === 'approve') { json(await approveDraft(posArg(0), { execute: !!flag('execute') })); }
+else if (cmd === 'reject') { json(rejectDraft(posArg(0), flag('reason') || 'not suitable')); }
+else if (cmd === 'ingest-reply') { const r = await ingestReplies({ dir: flag('dir') || config.inboxDir }); json({ results: r.results }); }
+else if (cmd === 'answer') { const r = await draftAnswers({ limit: Number(flag('limit') || 20) }); json({ pending: r.pending }); }
+else if (cmd === 'bumps') { const r = bumps(); json({ pending: r.pending }); }
+else if (cmd === 'report') { const r = buildReport(); console.log(r.markdown); console.error(`\nSaved: ${r.file}`); }
+else if (cmd === 'onboard') { const r = onboard(posArg(0), { out: flag('out') }); json(r); }
+else if (cmd === 'learn') { const r = learn({ apply: !!flag('apply'), revert: !!flag('revert') }); json({ report: r.report, applied: r.applied, reverted: r.reverted, summary: r.analysis ? { contacted: r.analysis.totals.contacted, replied: r.analysis.totals.replied, meetings: r.analysis.totals.meetings, proposals: r.analysis.proposals } : undefined }); }
+else if (cmd === 'dashboard') { await import('./dashboard.mjs'); }
+else if (cmd === 'demo') {
+  const sample = path.resolve('agent-ops/data/sample-leads.csv');
+  const imp = await importCsv(sample);
+  const res = await researchLeads({ web: false });
+  const sco = scoreLeads();
+  const drf = await draftOutbound({ limit: 6 });
+  const rep = buildReport();
+  json({ import: { added: imp.added, merged: imp.merged, total: imp.total }, researched: res.updated.length, drafted: drf.pending, pendingApprovals: listPending(), report: rep.file });
+}
+else if (cmd === 'config') {
+  const { llmApiKey, smtp, imap, braveKey, serpKey, ...rest } = config;
+  json({ ...rest, llmApiKey: llmApiKey ? '***set***' : '', braveKey: braveKey ? '***set***' : '', serpKey: serpKey ? '***set***' : '', smtp: { ...smtp, pass: smtp.pass ? '***set***' : '' }, imap: { ...imap, pass: imap.pass ? '***set***' : '' } });
+}
+else { console.error(`Unknown command: ${cmd}\nRun: node agent-ops/src/cli.mjs help`); process.exit(2); }

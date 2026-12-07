@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ITECH GROUPS NIGERIA — NRS E-Invoicing Exposure Check (60 seconds)</title>
+<meta name="description" content="Nigeria's Rev360/MBS e-invoicing rules are rejecting invoices and unclaimed VAT/WHT credits. Get a 60-second exposure check and a plan to recover what you're owed — lawful recovery, audit-first.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27><text y=%27.9em%27 font-size=%2790%27>🛡️</text></svg>">
+<meta name="theme-color" content="#14532d">
+<meta name="color-scheme" content="light">
+<link rel="canonical" href="https://itech-nrs-exposure-check.vercel.app/">
+<script defer src="/analytics.js"></script>
+<script defer src="/_vercel/insights/script.js"></script>
+<meta property="og:title" content="ITECH GROUPS NIGERIA — 60-Second NRS E-Invoicing Exposure Check">
+<meta property="og:description" content="Rejected invoices and unclaimed VAT/WHT credits are quietly eating your cash. Get a 60-second exposure check — compliance-first, lawful recovery, audit-ready.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://itech-nrs-exposure-check.vercel.app/">
+<meta property="og:image" content="https://itech-nrs-exposure-check.vercel.app/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:site_name" content="ITECH GROUPS NIGERIA">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ITECH GROUPS NIGERIA — 60-Second NRS E-Invoicing Exposure Check">
+<meta name="twitter:description" content="Rejected invoices and unclaimed VAT/WHT credits are quietly eating your cash. Get a 60-second exposure check.">
+<meta name="twitter:image" content="https://itech-nrs-exposure-check.vercel.app/og-image.jpg">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"ProfessionalService","name":"ITECH GROUPS NIGERIA","description":"Tax Ops Recovery — NRS e-invoicing (MBS) compliance recovery and lawful VAT/WHT credit recovery for Nigerian mid-caps.","url":"https://itech-nrs-exposure-check.vercel.app/","telephone":"+234 810 757 0878","areaServed":{"@type":"Country","name":"Nigeria"},"address":{"@type":"PostalAddress","addressLocality":"Lagos","addressCountry":"NG"}}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"Is this tax evasion or aggressive structuring?","acceptedAnswer":{"@type":"Answer","text":"No. We do ordinary, lawful recovery and compliance: rejected-invoice fixes, customer-TIN cleanup, VAT/WHT credit claims you actually qualify for, audit-ready files. We refuse evasion work, guaranteed-outcome claims, or anything involving kickbacks to officials."}},
+{"@type":"Question","name":"Will my NRS auditors hate this?","acceptedAnswer":{"@type":"Answer","text":"No — the opposite. We produce workpapers, recomputation sheets and engagement letters your auditors get full access to. The goal is a file that survives review."}},
+{"@type":"Question","name":"Do you guarantee the recovery?","acceptedAnswer":{"@type":"Answer","text":"No one honest does. We quote recovery estimates from your actual rejection and credit data; NRS has final say on refunds and audit outcomes."}},
+{"@type":"Question","name":"What happens to our data?","acceptedAnswer":{"@type":"Answer","text":"Processed under NDPA 2023; you remain the controller for your data. Minimum retention, signed DPA on engagement, deletion on instruction after the mandate ends. Your quiz answers are computed in your browser and never leave the page unless you send them to us."}},
+{"@type":"Question","name":"We are a professional-services firm — small, surely out of scope?","acceptedAnswer":{"@type":"Answer","text":"Professional-services firms are excluded from the small-company relief. That is exactly why the window to fix this properly is open now, before enforcement."}},
+{"@type":"Question","name":"What does it cost, fast version?","acceptedAnswer":{"@type":"Answer","text":"₦1.5–5m diagnostic, ₦15–50m sprint, ₦2–8m/month retainer; 15–30% success fee only on credits actually recovered, capped in the engagement letter."}}
+]}
+</script>
+<style>
+:root{
+  --green:#14532d; --green-2:#1c6b3c; --gold:#d4a017; --gold-2:#f5c453; --ink:#111827; --muted:#4b5563; --paper:#fbfaf6; --card:#ffffff; --line:#e7e4da;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,Inter,sans-serif;background:var(--paper);color:var(--ink);line-height:1.6}
+.wrap{max-width:1160px;margin:0 auto;padding:0 20px}
+header{position:sticky;top:0;background:rgba(251,250,246,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);z-index:10}
+.nav{display:flex;justify-content:space-between;align-items:center;height:60px}
+.logo{font-weight:800;letter-spacing:.04em;color:var(--green)}
+.logo small{display:block;font-size:.65rem;color:var(--gold);letter-spacing:.18em;font-weight:700}
+.nav a.cta{background:var(--green);color:#fff;padding:.5rem 1rem;border-radius:8px;text-decoration:none;font-weight:600;font-size:.9rem}
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:2.5rem;padding:3.2rem 0 2rem;align-items:center}
+@media(max-width:920px){.hero{grid-template-columns:1fr}}
+.badge{display:inline-block;background:#eef4ee;color:var(--green);border:1px solid #cfe3d2;border-radius:999px;padding:.25rem .8rem;font-size:.78rem;font-weight:600;margin-bottom:1rem}
+h1{font-size:2.5rem;line-height:1.12;letter-spacing:-.02em;color:var(--green)}
+h1 .accent{color:var(--gold)}
+.sub{margin:1rem 0 1.4rem;font-size:1.08rem;color:var(--muted);max-width:46ch}
+.proof{font-size:.85rem;color:var(--muted);border-left:3px solid var(--gold);padding-left:.7rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1.4rem;box-shadow:0 10px 30px rgba(20,83,45,.08)}
+.card h2{font-size:1.15rem;color:var(--green);margin-bottom:.2rem}
+.card .hint{font-size:.8rem;color:var(--muted);margin-bottom:.8rem}
+label{display:block;font-size:.8rem;font-weight:600;margin:.6rem 0 .2rem}
+select,input,textarea{width:100%;padding:.5rem .65rem;border:1px solid #d7d3c6;border-radius:8px;font:inherit;background:#fff}
+select:focus,input:focus,textarea:focus{outline:2px solid var(--green-2);border-color:transparent}
+.qrow{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+button.btn{cursor:pointer;border:0;border-radius:8px;padding:.65rem 1rem;font-weight:700;font-size:.95rem}
+.btn-primary{background:var(--gold);color:#241a02;width:100%;margin-top:.8rem}
+.btn-primary:hover{background:var(--gold-2)}
+.btn-ghost{background:transparent;color:var(--green);border:1px solid var(--green)}
+.result{display:none;margin-top:1rem;border-top:1px dashed var(--line);padding-top:.8rem}
+.meter{height:10px;background:#eee8da;border-radius:999px;overflow:hidden;margin:.4rem 0}
+.meter-fill{height:100%;width:0%;background:linear-gradient(90deg,#16a34a,#d4a017,#dc2626);transition:width .6s}
+.score-label{font-weight:800;color:var(--green)}
+ul.risks{margin:.4rem 0 .6rem 1.1rem;font-size:.9rem;color:var(--muted)}
+.band{display:inline-block;padding:.15rem .6rem;border-radius:6px;font-size:.75rem;font-weight:800}
+.band-high{background:#fee2e2;color:#b91c1c}.band-med{background:#fef3c7;color:#92400e}.band-low{background:#dcfce7;color:#166534}
+section{padding:2.2rem 0}
+section h3{font-size:1.5rem;color:var(--green);margin-bottom:.8rem;letter-spacing:-.01em}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+@media(max-width:920px){.cols{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.1rem}
+.panel h4{color:var(--green);margin-bottom:.3rem;font-size:1rem}
+.panel p{font-size:.92rem;color:var(--muted)}
+.step-num{display:inline-flex;width:1.6rem;height:1.6rem;border-radius:999px;background:var(--gold);color:#241a02;font-weight:800;align-items:center;justify-content:center;margin-right:.3rem;font-size:.85rem}
+table.factsheet{width:100%;border-collapse:collapse;font-size:.88rem}
+table.factsheet td,table.factsheet th{border-bottom:1px solid var(--line);padding:.45rem .4rem;text-align:left;vertical-align:top}
+table.factsheet th{color:var(--green);font-size:.75rem;text-transform:uppercase;letter-spacing:.06em}
+footer{border-top:1px solid var(--line);padding:1.6rem 0 2.4rem;font-size:.8rem;color:var(--muted)}
+details{margin:.5rem 0;border:1px solid var(--line);border-radius:10px;padding:.55rem .8rem;background:#fff}
+summary{cursor:pointer;font-weight:600;color:var(--green)}
+details p{margin-top:.4rem;font-size:.92rem;color:var(--muted)}
+.notice{font-size:.78rem;color:#6b7280;margin-top:.6rem}
+.skip{position:absolute;left:-9999px;top:0;background:var(--green);color:#fff;padding:.6rem 1rem;z-index:100;border-radius:0 0 8px 0;text-decoration:none}
+.skip:focus{left:0}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.exposure-ngn{margin:.4rem 0 .2rem;font-size:.95rem;color:var(--green);background:#f3f7f2;border:1px solid #d7e4d9;border-radius:8px;padding:.45rem .6rem;font-weight:600}
+.exposure-ngn small{display:block;font-size:.68rem;color:#6b7280;font-weight:400;margin-top:.15rem}
+.consent{display:flex;gap:.5rem;align-items:flex-start;font-size:.8rem;color:var(--muted);margin:.55rem 0 0;font-weight:400}
+.consent input{width:auto;margin-top:.18rem;accent-color:var(--green)}
+.consent-error{color:#b91c1c;font-size:.8rem;font-weight:600;display:none;margin:.35rem 0 0}
+.how{margin:.5rem 0 0;border:1px dashed var(--line);border-radius:10px;padding:.45rem .7rem;background:#fffdf5}
+.how summary{font-size:.82rem;color:var(--green)}
+.how p{font-size:.78rem;color:var(--muted);margin-top:.35rem}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important;transition:none!important}}
+@media print{header,.skip,.wa-btn,.btn,.consent,.consent-error{display:none!important}body{background:#fff;font-size:12pt}.hero{grid-template-columns:1fr}}
+.wa-btn{display:none}
+</style>
+</head>
+<body>
+<a class="skip" href="#check">Skip to the 60-second exposure check</a>
+
+<header>
+  <div class="wrap nav">
+    <div class="logo">ITECH GROUPS<small>NIGERIA · TAX OPS RECOVERY</small></div>
+    <a class="cta" href="#check">60-second check →</a>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- HERO + CHECK -->
+<div class="hero" id="check">
+  <div>
+    <span class="badge">NRS Rev360 · MBS e-invoicing · enforced since 1 July 2026</span>
+    <h1>Rejected invoices and<br/>unclaimed VAT &amp; WHT<br/><span class="accent">are quietly eating your cash.</span></h1>
+    <p class="sub">The NRS now sees your invoices in near real time. One wrong Tax ID and the invoice — and your input VAT claim — dies at the gate. ITECH Groups Nigeria finds the leak, fixes the pipeline, and recovers what the law already says is yours. Compliance-first, never evasion.</p>
+    <div class="proof">Grounded in the current rules: Rev360 (launched 30 Apr 2026) · unified Tax ID (18 May 2026) · MBS large-taxpayer enforcement from 1 Jul 2026 · NTAA ss.103/104 penalties — ₦1,000,000 first day, ₦10,000/day, plus ₦200k + 100% of tax + MPR interest.</div>
+  </div>
+
+  <form class="card" id="quiz" autocomplete="on">
+    <h2>60-second NRS exposure check</h2>
+    <p class="hint">Six questions. No email required to see your result.</p>
+
+    <label for="turnover">1) Approximate annual turnover</label>
+    <select id="turnover" required>
+      <option value="0">Under ₦100m (out of scope — relief likely)</option>
+      <option value="1">₦100m – ₦1bn</option>
+      <option value="2" selected>₦1bn – ₦5bn</option>
+      <option value="3">₦5bn – ₦20bn</option>
+      <option value="4">₦20bn+ (enterprise)</option>
+    </select>
+
+    <label for="volume">2) Invoices issued per month</label>
+    <select id="volume" required>
+      <option value="0">Under 100</option>
+      <option value="1" selected>100 – 1,000</option>
+      <option value="2">1,000 – 5,000</option>
+      <option value="3">5,000+</option>
+    </select>
+
+    <label for="rejected">3) Invoices rejected/queried by NRS in the last 90 days</label>
+    <select id="rejected" required>
+      <option value="0">None that I know of</option>
+      <option value="1" selected>A few (&lt;5%)</option>
+      <option value="2">5–15%</option>
+      <option value="3">15%+ or “we keep reissuing”</option>
+    </select>
+
+    <label for="credits">4) Have you lost or delayed input VAT / WHT credits?</label>
+    <select id="credits" required>
+      <option value="0">No</option>
+      <option value="1" selected>Possibly / not sure</option>
+      <option value="2">Yes — repeatedly</option>
+    </select>
+
+    <label for="mbs">5) Your MBS / Rev360 status</label>
+    <select id="mbs" required>
+      <option value="2">Not registered yet</option>
+      <option value="1" selected>Registered, not integrated</option>
+      <option value="1">Integrating now</option>
+      <option value="0">Live and clean</option>
+      <option value="2">Don’t know</option>
+    </select>
+
+    <label for="sector">6) Sector</label>
+    <select id="sector" required>
+      <option>FMCG / distribution</option>
+      <option>Logistics &amp; haulage</option>
+      <option>Healthcare</option>
+      <option>Hospitality</option>
+      <option>Oil &amp; gas services</option>
+      <option>ICT / software</option>
+      <option>Manufacturing</option>
+      <option>Professional services</option>
+      <option>Agribusiness</option>
+      <option>Other</option>
+    </select>
+
+    <button class="btn btn-primary" type="submit">See my exposure →</button>
+
+    <div class="result" id="result" aria-live="polite">
+      <div><span class="band band-med" id="band">—</span></div>
+      <div class="meter"><div class="meter-fill" id="meterFill"></div></div>
+      <div class="score-label" id="scoreLabel">Exposure Index: 0/100</div>
+      <div class="exposure-ngn" id="exposureNgn" style="display:none"></div>
+      <ul class="risks" id="riskList"></ul>
+      <div class="notice">Estimate only, based on your answers and published rules as at Dec 2026 — not legal or tax advice. NRS has the final say. ITECH does not and will not advise evasion.</div>
+      <details class="how"><summary>How the index is scored</summary><p>Weighted from your answers: organisational weight by turnover (max 12) + invoice volume (max 32) + rejection rate (max 28) + credit losses (max 20) + MBS readiness (max 22), capped at 100. Severity bands: LOW &lt; 35 · MODERATE 35–64 · SEVERE ≥ 65. The ₦-at-risk line is illustrative: band-low annual turnover ÷ 12 × 7.5% VAT × your rejection rate — it shows recoverable input VAT at stake, not a liability forecast. Your facts decide the real number; NRS has final say. Rules reviewed December 2026.</p></details>
+      <hr style="border:0;border-top:1px solid var(--line);margin:.8rem 0">
+      <p style="font-size:.9rem;font-weight:700;color:var(--green);margin-bottom:.4rem">Get the one-page audit behind this number</p>
+      <div class="qrow">
+        <input id="leadName" placeholder="Your name" required aria-label="Name">
+        <input id="leadRole" placeholder="Role (e.g. Head of Finance)" aria-label="Role">
+      </div>
+      <input id="leadCompany" placeholder="Company" required aria-label="Company" style="margin:.45rem 0">
+      <input id="leadEmail" type="email" placeholder="Work email" required aria-label="Work email" style="margin-bottom:.45rem">
+      <textarea id="leadNote" rows="2" placeholder="Anything we should look at first? (optional)" aria-label="Note"></textarea>
+      <label class="consent" for="leadConsent"><input type="checkbox" id="leadConsent"> <span>I consent to ITECH GROUPS NIGERIA processing these details under <a href="/privacy.html" style="color:var(--green);font-weight:600">our Privacy Notice</a> (NDPA 2023) to respond with the one-page exposure audit. I can ask for them to be deleted at any time.</span></label>
+      <p class="consent-error" id="consentError" role="alert">Please tick the consent box — or just message Olabode on WhatsApp below.</p>
+      <button class="btn btn-primary" type="button" id="bookBtn">Request the one-page audit →</button>
+      <a class="btn btn-ghost wa-btn" id="waCta" href="#" target="_blank" rel="noopener" style="width:100%;text-align:center;margin-top:.45rem;text-decoration:none">Or message Olabode on WhatsApp — +234 810 757 0878 →</a>
+      <p class="notice">Tapping opens WhatsApp with your message prefilled — nothing is sent until you hit send in WhatsApp. We process that message under NDPA 2023; see our <a href="/privacy.html" style="color:var(--green);font-weight:600">Privacy Notice</a>.</p>
+      <p class="notice" id="sentNote" style="display:none;color:var(--green);font-weight:600">Opening WhatsApp with your result — just hit send.</p>
+    </div>
+  </form>
+</div>
+
+<!-- WHAT WE DO -->
+<section>
+  <h3>What ITECH does — three steps, no fluff</h3>
+  <div class="cols">
+    <div class="panel"><h4><span class="step-num">1</span>Find the leak (5–10 days)</h4><p>We pull a sample of rejected invoices, VAT returns and WHT credit notes, classify every failure (TIN, fields, tariff, rejection reason) and price what it costs you. Output: a one-page exposure &amp; recovery note — ₦ at risk vs ₦ recoverable, with workpapers. ₦1.5m–₦5m.</p></div>
+    <div class="panel"><h4><span class="step-num">2</span>Fix the pipeline (60–90 days)</h4><p>ERP → NRS: pre-validation before submission, customer-TIN master cleanup, MBS onboarding via approved providers, credit reconciliation, staff training, audit pack. ₦15m–₦50m depending on scope.</p></div>
+    <div class="panel"><h4><span class="step-num">3</span>Keep you clean (monthly)</h4><p>Managed TaxOps retainer ₦2m–₦8m/month (per group of entities): monitoring, resubmission inside 7 days, NRS correspondence, quarterly audit-readiness pack. Recovery billed only as a capped 15–30% success fee.</p></div>
+  </div>
+</section>
+
+<!-- WHO -->
+<section>
+  <h3>Who it’s for right now</h3>
+  <table class="factsheet">
+    <tr><th>Band</th><th>Turnover</th><th>Why you, why now</th></tr>
+    <tr><td>Large (live now)</td><td>₦5bn+</td><td>MBS enforcement already biting since 1 Jul 2026; rejections = direct cash loss + penalty exposure.</td></tr>
+    <tr><td>Medium (about to bite)</td><td>₦1bn–₦5bn</td><td>Live since 1 Jul 2026; enforcement window Jan–Mar 2027 — the fix is cheapest before enforcement.</td></tr>
+    <tr><td>Emerging</td><td>₦500m–₦1bn</td><td>Go-live Jul 2027; penalties + input-credit denial follow; professional-services firms excluded from small-co relief.</td></tr>
+    <tr><td>Professional services</td><td>Any</td><td>Excluded from the ₦100m small-company CIT/VAT relief by law — no hiding behind “we’re small”.</td></tr>
+  </table>
+</section>
+
+<!-- ENFORCEMENT FACTSHEET -->
+<section>
+  <h3>The rules, in one table</h3>
+  <table class="factsheet">
+    <tr><th>Item</th><th>Reality (Dec 2026)</th></tr>
+    <tr><td>Platform</td><td>Rev360 (launched 30 Apr 2026) replaced TaxPro Max; WHT credit notes now usable directly against liabilities; SSO role-based access for your tax adviser.</td></tr>
+    <tr><td>Tax ID</td><td>Unified Tax ID (NTAA ss.6–8, from 18 May 2026) replaces TIN; companies keyed off CAC RC number. TIN-validation API retied to Tax ID.</td></tr>
+    <tr><td>MBS large (₦5bn+)</td><td>Live Nov 2025; grace closed 30 Jun 2026; enforcement from 1 Jul 2026 (further NRS 31-Jul-2026 onboarding warning).</td></tr>
+    <tr><td>MBS medium (₦1–5bn)</td><td>Live 1 Jul 2026; enforcement Jan–Mar 2027.</td></tr>
+    <tr><td>MBS emerging (&lt;₦1bn)</td><td>Go-live Jul 2027; enforcement from Jan 2028.</td></tr>
+    <tr><td>Penalties</td><td>NTAA s.103: ₦1,000,000 first day + ₦10,000/day. s.104: ₦200,000 + 100% of tax due + MPR interest. Non-MBS supplier invoices risk input-VAT denial (NTA s.156).</td></tr>
+    <tr><td>NRS ambition</td><td>₦40.71trn collection target for 2026 (2025: ₦28.3trn, +44%) — field audits are intensifying.</td></tr>
+  </table>
+  <p class="notice" style="margin-bottom:.3rem"><a href="/penalty-calculator.html" style="color:var(--green);font-weight:700">→ Estimate your NTAA s.103/104 exposure in naira (60-second penalty calculator)</a></p><p class="notice">Sources: TEMPLARS Tax Digest Jul 2026; Rev360 Law &amp; Policy (sowprofessional.com); OALP Substack Jul 2026; Tribune Online Sep 2026; BusinessDay Sep 2026; NRS notices. Figures are directional and may change; we verify against current NRS guidance in every engagement.</p>
+</section>
+
+<!-- FAQ -->
+<section>
+  <h3>Honest answers to fair questions</h3>
+  <details><summary>Is this tax evasion or “aggressive structuring”?</summary><p>No. We do ordinary, lawful recovery and compliance: rejected-invoice fixes, customer-TIN cleanup, VAT/WHT credit claims you actually qualify for, audit-ready files. We refuse evasion work, guaranteed-outcome claims, or anything involving kickbacks to officials.</p></details>
+  <details><summary>Will my NRS auditors hate this?</summary><p>No — the opposite. We produce workpapers, recomputation sheets and engagement letters your auditors get full access to. The goal is a file that survives review.</p></details>
+  <details><summary>Do you guarantee the recovery?</summary><p>No one honest does. We quote recovery estimates from your actual rejection and credit data; NRS has final say on refunds and audit outcomes.</p></details>
+  <details><summary>What happens to our data?</summary><p>Processed under NDPA 2023 as a data processor; you remain the controller. Minimum retention, signed DPA, deletion on instruction after mandate ends.</p></details>
+  <details><summary>We’re a professional-services firm — small, surely out of scope?</summary><p>Professional-services firms are excluded from the small-company relief. That is exactly why the window to fix this properly is open now, before enforcement.</p></details>
+  <details><summary>What does it cost, fast version?</summary><p>₦1.5–5m diagnostic → ₦15–50m sprint → ₦2–8m/month retainer; 15–30% success fee only on credits actually recovered, capped in the engagement letter.</p></details>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <strong>ITECH GROUPS NIGERIA</strong> · Tax Ops Recovery<br>
+    <span id="footLine">Lagos, Nigeria · Olabode Ilesanmi, Founder · WhatsApp +234 810 757 0878</span><br>
+    Rules reviewed December 2026. Not legal or tax advice; NRS has final say. This page collects only what you type into it; we don’t set marketing-tracking cookies. Anonymous, cookie-less page analytics (Vercel Web Analytics) only. Your details are processed under NDPA 2023 — see our <a href="/privacy.html" style="color:var(--green);font-weight:600">Privacy Notice</a>. “Compliance first, recovery second.”
+  </div>
+</footer>
+
+<script>
+// ---- ITECH booking configuration ----
+// Fill whichever channels you use, then redeploy. Leave blank = hidden.
+const ITECH = {
+  person: 'Olabode Ilesanmi',
+  company: 'ITECH GROUPS NIGERIA',
+  displayPhone: '+234 810 757 0878',   // shown publicly
+  whatsappNumber: '2348107570878',     // wa.me target (same line)
+  receivingEmail: '',                  // deliberately blank: no public email on the page
+};
+// --------------------------------------
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const $ = id => document.getElementById(id);
+function computeScore() {
+  const w = Math.max(0, Math.min(4, parseInt($('turnover').value, 10))) * 3; // organisational weight
+  const v = parseInt($('volume').value, 10);       // 0-3
+  const r = parseInt($('rejected').value, 10);     // 0-3
+  const c = parseInt($('credits').value, 10);      // 0-2
+  const m = parseInt($('mbs').value, 10);          // 2 worst, 0 best
+  const vol = [8, 16, 24, 32][v];
+  const rej = [0, 10, 20, 28][r];
+  const cred = [0, 12, 20][c];
+  const mbs = [0, 12, 22][m];
+  const raw = clamp01((w + vol + rej + cred + mbs) / 100) * 100;
+  return Math.round(raw);
+}
+function riskLines() {
+  const lines = [];
+  const rej = parseInt($('rejected').value, 10);
+  const cred = parseInt($('credits').value, 10);
+  const mbs = parseInt($('mbs').value, 10);
+  const t = parseInt($('turnover').value, 10);
+  if (rej >= 2) lines.push('Rejections ≥5% — you are leaking cash and likely burning weeks of working capital.');
+  else if (rej === 1) lines.push('Early TIN/MBS rejections — cheap to fix now, expensive after January 2027.');
+  if (cred === 2) lines.push('Repeated credit loss — recoverability audit is your fastest ROI (15–30% success fee, capped).');
+  else if (cred === 1) lines.push('Unverified credit ledger — we reconcile WHT/VAT credits against Rev360 records.');
+  if (mbs >= 2) lines.push('MBS not live — you are outside the mandate today; enforcement clock is running.');
+  else if (mbs === 1) lines.push('MBS registered/integrating — TIN-master cleanup is the highest-leverage step now.');
+  if (t >= 2) lines.push('You sit in the enforcement window — a rejected invoice costs you the VAT input credit too (NTA s.156).');
+  if (!lines.length) lines.push('Looks relatively clean on paper — a 1-day file check confirms it; cheap insurance.');
+  return lines;
+}
+$('quiz').addEventListener('submit', function (e) {
+  e.preventDefault();
+  const score = computeScore();
+  const fill = $('meterFill'); fill.style.width = score + '%';
+  $('scoreLabel').textContent = 'Exposure Index: ' + score + '/100';
+  $('riskList').innerHTML = riskLines().map(l => '<li>' + l + '</li>').join('');
+  const band = $('band');
+  if (score >= 65) { band.textContent = 'SEVERE — likely leaks today'; band.className = 'band band-high'; }
+  else if (score >= 35) { band.textContent = 'MODERATE — fix before enforcement'; band.className = 'band band-med'; }
+  else { band.textContent = 'LOW — verify and insure'; band.className = 'band band-low'; }
+  renderExposure();
+  $('result').style.display = 'block';
+  $('result').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+});
+function fmtNgn(n) {
+  if (!Number.isFinite(n) || n <= 0) return null;
+  if (n >= 1e9) return '₦' + (n / 1e9).toFixed(1) + 'bn';
+  if (n >= 1e6) return '₦' + (n / 1e6).toFixed(1) + 'm';
+  return '₦' + Math.round(n).toLocaleString();
+}
+function exposureNgn() {
+  const annualLow = [0, 100000000, 1000000000, 5000000000, 20000000000][parseInt($('turnover').value, 10)]; // band lower bounds; 0 under ₦100m
+  const rejRate = [0, 0.025, 0.10, 0.15][parseInt($('rejected').value, 10)]; // <5% · 5–15% · 15%+ conservative midpoints
+  if (!annualLow || !rejRate) return null;
+  const monthly = annualLow / 12 * 0.075 * rejRate;
+  return { monthly: fmtNgn(monthly), yearly: fmtNgn(monthly * 12) };
+}
+function renderExposure() {
+  const el = $('exposureNgn');
+  const ex = exposureNgn();
+  if (!ex) { el.style.display = 'none'; return null; }
+  el.innerHTML = '≈ ' + ex.monthly + ' of input VAT at risk per month (≈ ' + ex.yearly + ' a year)<small>Illustrative only: band-low turnover ÷ 12 × 7.5% VAT × your rejection rate. Not a liability forecast, not advice — your workpapers decide the real number.</small>';
+  el.style.display = 'block';
+  return ex;
+}
+function buildMailBody() {
+  const score = $('scoreLabel').textContent.replace('Exposure Index: ', '');
+  return [
+    'ITECH — 60-second NRS exposure check',
+    'Name: ' + ($('leadName').value || ''),
+    'Role: ' + ($('leadRole').value || ''),
+    'Company: ' + ($('leadCompany').value || ''),
+    'Exposure Index: ' + score,
+    (function(){ const ex = exposureNgn(); return ex ? 'VAT at risk (illustrative): ' + ex.monthly + '/month (' + ex.yearly + '/yr)' : 'VAT at risk (illustrative): n/a at these answers'; })(),
+    'Answers:',
+    '  Turnover: ' + $('turnover').selectedOptions[0].text,
+    '  Invoices/mo: ' + $('volume').selectedOptions[0].text,
+    '  Rejections: ' + $('rejected').selectedOptions[0].text,
+    '  Credit losses: ' + $('credits').selectedOptions[0].text,
+    '  MBS status: ' + $('mbs').selectedOptions[0].text,
+    '  Sector: ' + $('sector').value,
+    'Note: ' + ($('leadNote').value || '—'),
+    '',
+    'Please send me the one-page exposure audit and propose a 15-minute call.'
+  ].join('\n');
+}
+$('bookBtn').addEventListener('click', function () {
+  const consent = $('leadConsent'); const err = $('consentError');
+  if (consent && !consent.checked) { err.style.display = 'block'; consent.focus(); return; }
+  if (err) err.style.display = 'none';
+  const msg = buildMailBody();
+  if (ITECH.whatsappNumber) {
+    window.open('https://wa.me/' + ITECH.whatsappNumber + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+    $('sentNote').textContent = 'Opening WhatsApp with your result — just hit send.';
+  } else {
+    navigator.clipboard.writeText(msg).catch(() => {});
+    $('sentNote').textContent = 'Result copied to clipboard. Send it to ITECH via WhatsApp at ' + ITECH.displayPhone + '.';
+  }
+  $('sentNote').style.display = 'block';
+});
+(function wireWhatsApp() {
+  const n = (ITECH.whatsappNumber || '').replace(/\D/g, '');
+  if (n) { const a = $('waCta'); a.href = 'https://wa.me/' + n + '?text=' + encodeURIComponent('Hello Olabode — I used the 60-second ITECH exposure check and want the one-page audit for my company.'); a.style.display = 'block'; }
+})();
+</script>
+</body>
+</html>

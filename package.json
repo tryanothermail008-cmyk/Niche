@@ -1,0 +1,18 @@
+{
+  "name": "niche",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Niche - hosts REA (Reverse Engineer Anything) as a project-local tool.",
+  "scripts": {
+    "rea": "node_modules/node/bin/node node_modules/rea-agents/scripts/rea.mjs",
+    "rea:setup": "npm run rea -- setup",
+    "rea:doctor": "npm run rea -- doctor",
+    "agents": "node agent-ops/src/cli.mjs",
+    "agents:demo": "node agent-ops/src/cli.mjs demo",
+    "agents:test": "node --test agent-ops/tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "node": "^24.23.0",
+    "rea-agents": "^7.0.0"
+  }
+}
