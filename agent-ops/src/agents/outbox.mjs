@@ -2,6 +2,7 @@ import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node
 import { config, assertSafeSend } from '../config.mjs';
 import { loadLeads, saveLeads, logEvent } from '../store.mjs';
 import { assertSendable } from '../guard.mjs';
+import { audit } from '../audit.mjs';
 export function listPending() {
   const leads = loadLeads();
   const out = [];
@@ -20,22 +21,25 @@ export async function approveDraft(id, { execute = false } = {}) {
   if (!lead) return { ok: false, error: `Draft ${id} not found` };
   const draft = lead.drafts.find(d => d.id === id);
   const gate = assertSendable(draft, lead);
-  if (!gate.ok) return { ok: false, error: 'Compliance guard blocked send', problems: gate.problems };
+  if (!gate.ok) { audit({ agent: 'sender', action: 'send_blocked', target: lead.id, inputs: [{ ref: id, source: draft.kind }], output: 'compliance guard blocked', ruleChecks: { passed: [], failed: gate.problems }, approval: { status: 'blocked', approver: null } }); return { ok: false, error: 'Compliance guard blocked send', problems: gate.problems }; }
   if (execute) {
     const safe = assertSafeSend();
     if (!safe.ok) { // dry-run or missing creds: record as approved, not sent
       draft.status = 'approved_dryrun'; draft.decided_at = new Date().toISOString();
+      audit({ agent: 'sender', action: 'approved_dryrun', target: lead.id, inputs: [{ ref: id, source: draft.kind }], output: safe.reason, ruleChecks: { passed: ['guard:assertSendable'], failed: [] }, approval: { status: 'approved_dryrun', approver: 'founder' } });
       logEvent({ kind: 'outbox.approve_dryrun', draft: id, reason: safe.reason });
       saveLeads(leads);
       return { ok: true, sent: false, note: safe.reason, draft };
     }
     await sendViaSmtp(draft, lead);
     draft.status = 'sent'; draft.sent_at = new Date().toISOString();
+    audit({ agent: 'sender', action: 'sent', target: lead.id, inputs: [{ ref: id, source: draft.kind }], output: `to ${draft.to}`, ruleChecks: { passed: ['guard:assertSendable'], failed: [] }, approval: { status: 'executed', approver: 'founder' } });
     lead.stage = 'sent';
     lead.thread.push({ at: draft.sent_at, direction: 'out', subject: draft.subject, body: draft.body });
     logEvent({ kind: 'outbox.sent', draft: id, to: draft.to });
   } else {
     draft.status = 'approved'; draft.decided_at = new Date().toISOString();
+    audit({ agent: 'sender', action: 'approved', target: lead.id, inputs: [{ ref: id, source: draft.kind }], output: 'awaiting execute', ruleChecks: { passed: ['guard:assertSendable'], failed: [] }, approval: { status: 'approved', approver: 'founder' } });
     logEvent({ kind: 'outbox.approved', draft: id });
   }
   saveLeads(leads);
@@ -47,5 +51,6 @@ export function rejectDraft(id, reason = 'not suitable') {
   if (!lead) return { ok: false, error: `Draft ${id} not found` };
   const draft = lead.drafts.find(d => d.id === id); draft.status = 'rejected'; draft.decided_at = new Date().toISOString(); draft.reason = reason;
   saveLeads(leads); logEvent({ kind: 'outbox.rejected', draft: id, reason });
+  audit({ agent: 'sender', action: 'rejected', target: lead.id, inputs: [{ ref: id, source: draft.kind }], output: String(reason || ''), ruleChecks: { passed: [], failed: [] }, approval: { status: 'rejected', approver: 'founder' } });
   return { ok: true, draft };
 }

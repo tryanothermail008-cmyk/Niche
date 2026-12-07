@@ -17,6 +17,7 @@ import { learn } from './agents/learn.mjs';
 import { onboard } from './agents/onboard.mjs';
 import { config } from './config.mjs';
 import { listSuppressions, addSuppression, removeSuppression, seedFromLeads } from './suppression.mjs';
+import { verifyAuditChain, auditSummary } from './audit.mjs';
 const args = process.argv.slice(2);
 const cmd = args[0] || 'help';
 const flag = (name) => { const i = args.findIndex(a => a === `--${name}`); if (i === -1) return undefined; const v = args[i + 1]; return (!v || v.startsWith('--')) ? true : v; };
@@ -55,6 +56,8 @@ Commands:
   suppression add --email|--company|--domain X [--reason optout]
   suppression remove --id ID --by NAME --evidence 'written request text'
   suppression seed                      One-time migration: copy opted-out lead flags into the artifact
+  audit-verify                       Verify hash chain + count blocked actions
+  audit-summary                      Counts by action + chain check
 `);
   process.exit(0);
 }
@@ -93,7 +96,9 @@ else if (cmd === 'suppression') {
   else if (sub === 'remove') json(removeSuppression({ id: flag('id'), by: flag('by'), evidence: flag('evidence') }));
   else if (sub === 'seed') json(seedFromLeads((await import('./store.mjs')).loadLeads()));
   else { console.error('suppression subcommand: list|add|remove|seed'); process.exit(2); }
-} else if (cmd === 'config') {
+} else if (cmd === 'audit-verify') json(verifyAuditChain());
+else if (cmd === 'audit-summary') json(auditSummary());
+else if (cmd === 'config') {
   const { llmApiKey, smtp, imap, braveKey, serpKey, ...rest } = config;
   json({ ...rest, llmApiKey: llmApiKey ? '***set***' : '', braveKey: braveKey ? '***set***' : '', serpKey: serpKey ? '***set***' : '', smtp: { ...smtp, pass: smtp.pass ? '***set***' : '' }, imap: { ...imap, pass: imap.pass ? '***set***' : '' } });
 }

@@ -154,3 +154,32 @@ test('ingest opt-out reply: suppresses, flags lead, queues ONE confirmation draf
   fsx.rmSync('/tmp/agent-ops-test-data/suppression.json', { force: true });
   delete process.env.INBOX_DIR;
 });
+
+// --- Phase 1 step 2: append-only hash-chained audit log (Rules §Audit; controls: JSONL, required fields) ---
+test('audit entry carries every rule-required field + WAT timestamp', async () => {
+  const { audit } = await import('../src/audit.mjs');
+  fs.rmSync('/tmp/agent-ops-test-data/audit.jsonl', { force: true });
+  const e = audit({ agent: 'sender', action: 'send', target: 'lead_abc123', inputs: [{ ref: 'draft_1', source: 'copywriter' }, { ref: 'dossier:acme.ng', source: 'research' }], output: 'sent', ruleChecks: { passed: ['suppression', 'window', 'cap'], failed: [] }, confidence: 0.9, approval: { status: 'approved', approver: 'founder' }, autonomyLevel: 0 });
+  for (const k of ['ts_utc', 'ts_wat', 'agent', 'action', 'target', 'rule_checks', 'approval', 'autonomy_level']) assert.ok(k in e, `missing ${k}`);
+  assert.match(e.ts_wat, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+  assert.equal(e.inputs.length, 2);
+  fs.rmSync('/tmp/agent-ops-test-data/audit.jsonl', { force: true });
+});
+
+test('audit chain verifies; tampering is detected; exports expose no update path', async () => {
+  const aud = await import('../src/audit.mjs');
+  const fs2 = await import('node:fs');
+  const fp = '/tmp/agent-ops-test-data/audit.jsonl';
+  fs2.rmSync(fp, { force: true });
+  aud.audit({ agent: 'sender', action: 'send', target: 'lead_1' });
+  aud.audit({ agent: 'triage', action: 'classify', target: 'lead_1', confidence: 0.8 });
+  let v = aud.verifyAuditChain();
+  assert.equal(v.ok, true); assert.equal(v.entries, 2);
+  const exportNames = Object.keys(aud);
+  assert.ok(!exportNames.some(n => /update|rewrite|replace|delete|clear/i.test(n)), 'no mutating exports on the audit log');
+  const tampered = fs2.readFileSync(fp, 'utf8').replace('"classify"', '"DELETEDANON"');
+  fs2.writeFileSync(fp, tampered);
+  v = aud.verifyAuditChain();
+  assert.equal(v.ok, false);
+  fs2.rmSync(fp, { force: true });
+});

@@ -2,6 +2,7 @@ import fs from 'node:fs'; import path from 'node:path';
 import { config } from '../config.mjs'; import { loadLeads, saveLeads, logEvent } from '../store.mjs';
 import { needsHuman } from '../guard.mjs'; import { complete } from '../llm.mjs';
 import { recordOptout } from '../suppression.mjs';
+import { audit } from '../audit.mjs';
 export function classifyReply(text) {
   const t = (text || '').toLowerCase();
   if (/\b(stop|unsubscribe|opt[- ]?out|remove me|do not (email|contact)|no more emails)\b/.test(t)) return 'optout';
@@ -44,6 +45,7 @@ export async function ingestReplies({ dir = config.inboxDir } = {}) {
     lead.last_reply_class = cls;
     results.push({ file: f, lead: lead.company, class: cls });
     logEvent({ kind: 'inbox.ingested', lead: lead.company, class: cls });
+    audit({ agent: 'triage', action: 'classify', target: lead.id, inputs: [{ ref: f, source: 'inbox' }], output: cls, ruleChecks: { passed: ['inbound-as-data','optout-absolute'], failed: [] }, confidence: cls === 'other' ? 0.3 : 0.8, approval: { status: 'n/a', approver: null } });
     fs.renameSync(path.join(dir, f), path.join(dir, `.ingested-${Date.now()}-${f}`));
   }
   saveLeads(leads);

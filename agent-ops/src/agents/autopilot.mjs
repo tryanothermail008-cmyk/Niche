@@ -12,6 +12,7 @@ import { scoreLeads } from './scoring.mjs';
 import { draftOutbound } from './copywriter.mjs';
 import { importCsv } from './prospecting.mjs';
 import { sendViaSmtp } from './outbox.mjs';
+import { audit } from '../audit.mjs';
 
 // Kill switch: env AUTOPILOT_KILL=1/true or the file agent-ops/.autopilot-kill.
 // Checked before ANY send; pipeline steps still run (they are safe/offline).
@@ -122,9 +123,11 @@ export async function autopilot({ csv, web = false, draftLimit = 10, cap, ignore
       lead.thread.push({ at: draft.sent_at, direction: 'out', subject: draft.subject, body: draft.body });
       sentToday += 1;
       logEvent({ kind: 'autopilot.sent', draft: draft.id, to: draft.to, lead: lead.company, subject: draft.subject });
+      audit({ agent: 'sender', action: 'sent', target: lead.id, inputs: [{ ref: draft.id, source: draft.kind }], output: `to ${draft.to}`, ruleChecks: { passed: ['guard:assertSendable','governor:window','governor:cap','governor:kill'], failed: [] }, approval: { status: 'pre-approved_batch', approver: 'founder' }, autonomyLevel: 2 });
       outcomes.push({ id: draft.id, action: 'sent', to: draft.to });
     } catch (err) {
       logEvent({ kind: 'autopilot.send_failed', draft: draft.id, lead: lead.company, error: String(err?.message || err) });
+      audit({ agent: 'sender', action: 'send_failed', target: lead.id, inputs: [{ ref: draft.id, source: draft.kind }], output: String(err?.message || err).slice(0,200), ruleChecks: { passed: [], failed: ['smtp'] }, approval: { status: 'pre-approved_batch', approver: 'founder' }, autonomyLevel: 2 });
       outcomes.push({ id: draft.id, action: 'failed', error: String(err?.message || err) });
     }
   }
