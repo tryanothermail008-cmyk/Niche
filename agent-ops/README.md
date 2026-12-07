@@ -51,6 +51,22 @@ node agent-ops/src/cli.mjs report         # pipeline markdown -> logs/
 node --test agent-ops/tests/*.test.mjs
 ```
 
+## Control Room (private, local-only) — phase 1
+
+The Control Room is a phone-first page (Today / Approve / Replies / More + **PAUSE EVERYTHING**) that
+shows what the agents did, asks you for decisions, and stops everything with one button.
+It calls the **same guarded functions as the CLI** — it cannot send, raise limits, edit records, or
+override any safety check.
+
+- Start: `node agent-ops/src/cli.mjs control-room` → http://127.0.0.1:8788
+- **Loopback only** — non-loopback bind is refused; it is never deployed or exposed.
+- **Passkey (WebAuthn) required**; first visit enrols the founder device, then enrolment closes.
+  Automatic logout (8h, sessions kept in memory). If the passkey is lost, reset it **on the machine**:
+  `node agent-ops/src/cli.mjs control-room-auth-reset` (the web page can never reset it).
+- Inbound email is shown as escaped plain text; any instructions inside it are treated as data only.
+- Every click is written to the audit log. DRY_RUN stays on; nothing is sent without your approval.
+- Build status: phase 1 ("minimal room") built; phases 2–5 per docs/control-room-guide.md are not built.
+
 ## Autopilot (scheduled daily job)
 
 `node agent-ops/src/cli.mjs autopilot [file.csv] [--web] [--drafts N] [--cap N]`

@@ -23,6 +23,7 @@ import { getState, promote, demote, pauseSends, resumeSends } from './state.mjs'
 import { listAlerts, ackAlert, repeatUnacked } from './alert.mjs';
 import { checkHeartbeats, getHeartbeats, touchHeartbeat } from './watchdog.mjs';
 import { runGolden } from './golden.mjs';
+import { resetEnrollment } from './control-room/auth.mjs';
 const args = process.argv.slice(2);
 const cmd = args[0] || 'help';
 const flag = (name) => { const i = args.findIndex(a => a === `--${name}`); if (i === -1) return undefined; const v = args[i + 1]; return (!v || v.startsWith('--')) ? true : v; };
@@ -75,6 +76,8 @@ Commands:
   watchdog                         One check of heartbeats; stale component → alert + pause sending
   heartbeat [component]            Touch a heartbeat manually (poller|autopilot|system)
   golden                             Run the golden set (50+ replies, 20 drafts); exits 1 on any regression
+  control-room                       Start the private Control Room on http://127.0.0.1:8788 (loopback only, passkey login)
+  control-room-auth-reset             Wipe the enrolled passkey (on this machine only) and allow first-visit re-enrolment
 `);
   process.exit(0);
 }
@@ -131,4 +134,6 @@ else if (cmd === 'config') {
   const { llmApiKey, smtp, imap, braveKey, serpKey, ...rest } = config;
   json({ ...rest, llmApiKey: llmApiKey ? '***set***' : '', braveKey: braveKey ? '***set***' : '', serpKey: serpKey ? '***set***' : '', smtp: { ...smtp, pass: smtp.pass ? '***set***' : '' }, imap: { ...imap, pass: imap.pass ? '***set***' : '' } });
 }
+else if (cmd === 'control-room') { await import('./control-room/server.mjs'); }
+else if (cmd === 'control-room-auth-reset') { const r = resetEnrollment(); logEvent({ kind: 'controlroom.auth_reset', by: 'founder_cli' }); json({ ...r, note: 'Passkey wiped on this machine. Next visit to the control room re-enrols a device. Nothing else was changed.' }); }
 else { console.error(`Unknown command: ${cmd}\nRun: node agent-ops/src/cli.mjs help`); process.exit(2); }
