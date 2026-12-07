@@ -12,8 +12,8 @@ import { loadLeads } from '../store.mjs';
 import { getState } from '../state.mjs';
 import * as authn from './auth.mjs';
 import * as actions from './actions.mjs';
-import { todayModel, pendingDraftsModel, repliesModel } from './state.mjs';
-import { pageToday, pageApprove, pageEdit, pageReplies, pageMore, pageLogin } from './pages.mjs';
+import { pageToday, pageApprove, pageEdit, pageReplies, pageMore, pageSafety, pageLogin } from './pages.mjs';
+import { todayModel, pendingDraftsModel, repliesModel, safetyModel } from './state.mjs';
 import { esc } from './util.mjs';
 
 const HOST = process.env.CONTROL_ROOM_HOST || '127.0.0.1';
@@ -72,6 +72,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && pathName === '/approve') return sendHtml(res, 200, pageApprove(await pendingDraftsModel(), practice));
     if (req.method === 'GET' && pathName === '/replies') return sendHtml(res, 200, pageReplies(repliesModel(), practice));
     if (req.method === 'GET' && pathName === '/more') return sendHtml(res, 200, pageMore(practice ? 'practice' : 'live'));
+    if (req.method === 'GET' && pathName === '/safety') return sendHtml(res, 200, pageSafety(safetyModel(), practice));
     if (req.method === 'GET' && pathName.startsWith('/approve/edit/')) {
       const id = decodeURIComponent(pathName.slice('/approve/edit/'.length));
       const leads = loadLeads(); const lead = leads.find(l => (l.drafts || []).some(d => d.id === id));
@@ -101,6 +102,9 @@ const server = http.createServer(async (req, res) => {
         if (pathName === '/action/reply-done') { const r = actions.markReplyDone(String(b.leadId), Number(b.index), b.by || 'founder'); clickAudit('reply_done', b.leadId, true); return ok(r); }
         if (pathName === '/action/do-not-contact') { const r = actions.addToDoNotContact(String(b.leadId), b.by || 'founder'); clickAudit('do_not_contact', b.leadId, true); return ok(r); }
         if (pathName === '/action/alert-ack') { const r = actions.ackAlertNow(String(b.id), b.by || 'founder'); clickAudit('alert_ack', b.id, true); return ok(r); }
+        if (pathName === '/action/do-not-contact-remove') { const r = actions.removeFromDoNotContact(String(b.id), b.note, b.by || 'founder'); clickAudit('dnc_remove', b.id, true); return ok(r); }
+        if (pathName === '/action/do-not-contact-add') { const r = actions.addDoNotContactEntry({ email: b.email, company: b.company, domain: b.domain }, b.by || 'founder'); clickAudit('dnc_add', String(b.email || b.company || b.domain), true); return ok(r); }
+        if (pathName === '/action/check-identity') { const r = await actions.runIdentityCheck(b.by || 'founder'); clickAudit('identity_check', 'sender', r.ok === true); return ok(r); }
         return json(res, 404, { error: 'unknown action' });
       } catch (e) {
         clickAudit(pathName.slice('/action/'.length), b && b.id, false);

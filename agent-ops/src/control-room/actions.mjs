@@ -93,3 +93,44 @@ export function ackAlertNow(id, by) {
   crAudit('alert_ack', String(id), 'alert acknowledged from control room', { passed: [], failed: [] }, { status: 'founder', approver: by || 'founder' });
   return r;
 }
+
+// ---------- Safety screen actions (Phase 2) ----------
+import { removeSuppression, addSuppression } from '../suppression.mjs';
+import { assertDomainAuthenticated } from '../guard.mjs';
+
+export function removeFromDoNotContact(id, evidenceNote, by) {
+  const name = String(by || '').trim(); if (!name) throw new Error('Removal requires the founder');
+  const note = String(evidenceNote || '').trim();
+  if (note.length < 12) throw new Error('Removal needs the person’s written permission — quote it or say where it is (at least 12 characters)');
+  let r; try { r = removeSuppression({ id, by: name, evidence: note }); }
+  catch (e) { throw new Error('Removal refused: ' + String(e.message || e)); }
+  if (!r.removed) throw new Error('Entry not found — nothing was removed');
+  logEvent({ kind: 'controlroom.dnc_removed', id, by: name });
+  crAudit('do_not_contact_removed', String(id), `removed with written permission: ${note.slice(0, 120)}`, { passed: ['founder-only', 'written-permission'], failed: [] }, { status: 'founder', approver: name });
+  return r;
+}
+
+export function addDoNotContactEntry({ email, company, domain }, by) {
+  const name = String(by || '').trim(); if (!name) throw new Error('Missing founder name');
+  const e = String(email || '').trim().toLowerCase(), co = String(company || '').trim(), dom = String(domain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+  if (e && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) throw new Error('That email address does not look right — check it and try again');
+  if (!e && !co && !dom) throw new Error('Give an email address, a company, or a website domain');
+  const added = [];
+  if (e) added.push(addSuppression({ scope: 'address', value: e, reason: 'manual', source: 'control_room', note: 'added by founder from the control room' }));
+  // A company named explicitly is its own company-wide block, shown as a separate entry.
+  if (co) added.push(addSuppression({ scope: 'company', value: co, reason: 'manual', source: 'control_room', note: 'added by founder from the control room' }));
+  if (dom) added.push(addSuppression({ scope: 'domain', value: dom, reason: 'manual', source: 'control_room', note: 'added by founder from the control room' }));
+  logEvent({ kind: 'controlroom.dnc_added', email: e || null, company: co || null, domain: dom || null, by: name });
+  crAudit('do_not_contact_added', e || co || dom, 'added from the control room', { passed: ['instant-effect'], failed: [] }, { status: 'founder', approver: name });
+  return { ok: true, added: added.length };
+}
+
+export async function runIdentityCheck(by) {
+  const name = String(by || '').trim() || 'founder';
+  const result = await assertDomainAuthenticated(config.senderEmail, {}); // real check; placeholder domains fail fast without DNS
+  const payload = { ok: !!result.ok, reason: result.reason || null, at: new Date().toISOString(), address: config.senderEmail };
+  try { fs.writeFileSync(path.join(config.dataDir, 'identity-check.json'), JSON.stringify(payload, null, 2)); } catch {}
+  logEvent({ kind: 'controlroom.identity_check', ok: payload.ok, by: name });
+  crAudit('identity_check', config.senderEmail, payload.ok ? 'identity checks passed' : payload.reason, { passed: payload.ok ? ['spf', 'dmarc'] : [], failed: payload.ok ? [] : ['identity-checks'] }, { status: 'founder', approver: name });
+  return payload;
+}

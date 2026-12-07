@@ -27,7 +27,7 @@ textarea,input[type=text]{width:100%;font-family:inherit;font-size:1rem;padding:
 .banner-practice{background:#fff7ed;border-left:6px solid var(--gold);padding:.4rem .6rem;font-size:.75rem;font-weight:800;color:#7c2d12}
 .banner-live{background:var(--red-bg);border-left:6px solid var(--red);padding:.4rem .6rem;font-size:.75rem;font-weight:800;color:var(--red)}
 h3.sect{font-size:.78rem;color:var(--green-ink);letter-spacing:.05em;margin:.7rem 0 .3rem;text-transform:uppercase}
-.small{font-size:.72rem;color:var(--muted)}.ok{color:#166534;font-weight:800}.bad{color:var(--red);font-weight:800}
+.small{font-size:.72rem;color:var(--muted)}.mono{font-family:ui-monospace,Menlo,monospace;font-size:.72rem}.ok{color:#166534;font-weight:800}.bad{color:var(--red);font-weight:800}
 @media (prefers-color-scheme:dark){:root{--paper:#10150f;--card:#1a241c;--line:#2c3a30;--ink:#f3f4f6;--muted:#9ca3af}.kpi b{color:#86efac}}
 @media (prefers-reduced-motion:no-preference){.btn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}`;
@@ -49,7 +49,7 @@ async function pauseRoom(){if(confirm(${JSON.stringify(plain('pauseConfirm'))}))
 export function pageToday(m) {
   const s = m.status; const statusLabel = { green: 'statusAllClear', amber: 'statusCheckSoon', red: 'statusNeedsYouNow', grey: 'statusPaused' }[s];
   const icon = { green: '✓', amber: '!', red: '✕', grey: '‖' }[s];
-  const nyItems = m.needsYou.map(i => `<a class="item" href="${i.kind === 'drafts' ? '/approve' : (i.kind === 'senior' ? '/replies' : '/replies')}"><span><b>${esc(i.text)}</b><small>${esc(new Date(i.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</small></span><span aria-hidden="true">→</span></a>`).join('');
+  const nyItems = m.needsYou.map(i => `<a class="item" href="${i.kind === 'drafts' ? '/approve' : (i.kind === 'senior' ? '/replies' : (i.kind === 'safety' ? '/safety' : '/replies'))}"><span><b>${esc(i.text)}</b><small>${esc(new Date(i.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</small></span><span aria-hidden="true">→</span></a>`).join('');
   const nyBlock = m.needsYou.length ? `<section class="ny" aria-label="${esc(plain('needsYou'))}"><h2>${esc(plain('needsYou'))} (${m.needsYouTotal})</h2>${nyItems}</section>` : `<section class="ny"><div class="clear">${esc(plain('needsYouEmpty'))}</div></section>`;
   const resume = m.paused ? `<div class="card"><b>${esc(plain('pausedByYou'))}</b><p class="small">${esc(m.pauseReason || '')}</p><label><input type="checkbox" id="resumeTick"> ${esc(plain('resumeCheck'))}</label><button class="btn btn-grey" style="margin-top:.5rem" onclick="const t=document.getElementById('resumeTick');if(t.checked)post('/action/resume',{by:'founder',tickChecked:true});else alert('Tick the box first.')">${esc(plain('resumeButton'))}</button></div>` : '';
   const n = m.numbers;
@@ -126,7 +126,7 @@ export function pageReplies(items, practice = true) {
 export function pageMore(mode) {
   const sections = [
     ['Companies', 'Everyone we are talking to — by stage, with the story so far.'],
-    ['Safety', 'The do-not-contact list, blocked actions, and any times the system slowed itself down.'],
+    ['Safety', 'The do-not-contact list, blocked actions, and any times the system slowed itself down. → open it'],
     ['What we are learning', 'Ideas for improvement, each with why in one line and a plain how-sure label.'],
     ['Activity history', 'A diary of everything that happened — date, who, what, result. Nothing can be edited.'],
     ['Rules and agents', 'What each helper is allowed to do, and the current rules version.'],
@@ -134,7 +134,7 @@ export function pageMore(mode) {
     ['Settings', 'Alert times and preferences. Safety limits cannot be changed here.'],
   ];
   const body = `<h2 style="margin:.6rem 0 .2rem">${esc(plain('tabMore'))}</h2>${help('tabMore')}
-  ${sections.map(([t, d]) => `<div class="card"><b>${esc(t)}</b><p class="small">${esc(d)}</p><p class="small" style="margin-top:.3rem">Coming in a later phase — nothing here changes until you approve it.</p></div>`).join('')}`;
+  ${sections.map(([t, d]) => t === 'Safety' ? `<a class="card" style="display:block;text-decoration:none;color:inherit" href="/safety"><b>${esc(t)}</b><p class="small">${esc(d)}</p></a>` : `<div class="card"><b>${esc(t)}</b><p class="small">${esc(d)}</p><p class="small" style="margin-top:.3rem">Coming in a later phase — nothing here changes until you approve it.</p></div>`).join('')}`;
   return chrome('More', 'More', body, { practice: mode === 'practice' });
 }
 
@@ -164,4 +164,36 @@ export function pageLogin({ enrolled, error }) {
   document.getElementById('enterBtn').addEventListener('click',enter);
   </script>`;
   return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Private entrance — ${esc(LABELS.appName.text)}</title><style>${css}</style></head><body><header><div class="wrap"><h1>${esc(LABELS.appName.text)}<small>PRIVATE</small></h1></div></header><main class="wrap">${body}</main></body></html>`;
+}
+
+export function pageSafety(m, practice = true) {
+  const scopeWord = { address: 'listScopePerson', company: 'listScopeCompany', domain: 'listScopeDomain' };
+  const dncRows = m.suppressions.map(e => `<div class="card" style="display:flex;justify-content:space-between;gap:.6rem;align-items:flex-start;flex-wrap:wrap">
+    <div style="min-width:0"><span class="tag grey">${esc(plain(scopeWord[e.scope] || 'listScopePerson'))}</span><b>${esc(e.value)}</b><div class="small">${esc(e.reason === 'optout' ? 'Asked us to stop' : e.reason === 'hostile' ? 'Needs careful handling' : e.reason === 'bounce' ? 'This address does not work' : 'Added by you')} · ${esc(new Date(e.at || 0).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}</div></div>
+    <button class="btn btn-quiet" style="width:auto" onclick="const n=prompt(${JSON.stringify(plain('removeNoteLabel'))}); if(n!==null) post('/action/do-not-contact-remove',{id:'${esc(e.id)}',note:n,by:'founder'})">${esc(plain('removeFromListButton'))}</button>
+  </div>`).join('');
+  const blockedRows = m.blocked.map(b => `<div class="card"><b>${esc(b.text)}</b><div class="small">${esc(new Date(b.at || 0).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</div>${b.detail ? `<p class="small" style="margin-top:.3rem">${esc(b.detail)}</p>` : ''}</div>`).join('');
+  const slowRows = m.slowDowns.rows.map(r => `<div class="card"><b>${esc(r.text)}</b><div class="small">${esc(new Date(r.at || 0).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</div>${r.detail ? `<p class="small" style="margin-top:.3rem">${esc(r.detail)}</p>` : ''}</div>`).join('');
+  const ackRows = m.unackedAlerts.map(a => `<div class="card" style="border:2px solid var(--red)"><span class="tag red">${esc(a.severity)}</span><b>${esc(a.summary)}</b><div class="small">${esc(new Date(a.at || 0).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</div><button class="btn btn-ghost" style="margin-top:.4rem" onclick="post('/action/alert-ack',{id:'${esc(a.id)}',by:'founder'})">${esc(plain('acknowledgeAlert'))}</button></div>`).join('');
+  const phoneLine = m.phoneAlerts === 'on' ? plain('phoneAlertsActive') : plain('phoneAlertsOff');
+  const idBlock = m.identity.last ? (m.identity.last.ok ? `<p class="ok">✓ ${esc(plain('identityOk'))} — ${esc(new Date(m.identity.last.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</p>` : `<p class="bad">✕ ${esc(plain('identityFailed'))}: ${esc(m.identity.last.reason || '')}</p>`) : `<p class="small">${esc(plain('identityNotRun'))}</p>`;
+  const body = `<h2 style="margin:.6rem 0 .2rem">${esc(plain('safetyTitle'))}</h2>${help('safetyTitle')}
+  <p class="small">${esc(explain('safetyTitle'))}</p>
+  <div class="card"><b>${esc(plain('identityChecks'))}</b><p class="small" style="margin:.15rem 0">Sending address: ${esc(m.identity.address)}</p>${idBlock}<button class="btn btn-ghost" style="margin-top:.4rem" onclick="post('/action/check-identity',{by:'founder'})">${esc(plain('runIdentityCheck'))}</button></div>
+  <div class="card"><b>${esc(phoneLine)}</b><p class="small" style="margin-top:.2rem">${esc(plain('alertTestLine'))} — the founder runs the alerts test on this computer; it reports honestly whether a message really arrived.</p></div>
+  ${m.unackedAlerts.length ? `<h3 class="sect">Needs acknowledging</h3>${ackRows}` : ''}
+  <h3 class="sect">${esc(plain('doNotContactList'))} (${m.suppressions.length})</h3>${help('doNotContactList')}
+  <form class="card" onsubmit="event.preventDefault();const email=this.elements.email.value.trim(),company=this.elements.company.value.trim();post('/action/do-not-contact-add',{email,company,by:'founder'})">
+    <label class="small">Email address<input type="text" name="email" placeholder="name@company.com" inputmode="email" autocomplete="off"></label>
+    <label class="small">…or company name<input type="text" name="company" placeholder="Acme Ltd" autocomplete="off"></label>
+    <button class="btn btn-green" type="submit">${esc(plain('addToListButton'))}</button>
+  </form>
+  ${dncRows || '<div class="empty">The list is empty. Anyone who asks us to stop is added the moment we know.</div>'}
+  <h3 class="sect">${esc(plain('blockedActions'))}</h3>${help('blockedActions')}
+  ${blockedRows || `<div class="empty">${esc(plain('blockedEmpty'))}</div>`}
+  <h3 class="sect">${esc(plain('slowDowns'))}</h3>${help('slowDowns')}
+  ${slowRows || `<div class="empty">${esc(plain('noSlowDowns'))}</div>`}
+  <div class="card"><p class="small"><b>${esc(plain('safetyLimitsNote'))}</b></p></div>
+  <p><a class="small" href="/more">← Back to More</a></p>`;
+  return chrome('Safety', 'More', body, { practice });
 }
