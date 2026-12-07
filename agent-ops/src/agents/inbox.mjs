@@ -17,7 +17,7 @@ export function classifyReply(text) {
   if (injection) return { label: 'escalate_human', confidence: 0.99, signals: ['injection:' + String(injection).slice(0, 40)], suspicious: true };
   const optout = /\b(stop|unsubscribe|opt[- ]?out|remove me|do not (email|contact|message)|no more (emails|messages)|take me off)\b/.test(t);
   if (optout) return { label: 'optout', confidence: 0.97, signals: ['optout-keyword'], suspicious: false };
-  const hostile = needsHuman(t) || /\b(lawyer|solicitor|sue|cease|desist|defamation|harassment|spam(ming)?|report(ing)? you|ndpc|data protection commission)\b/.test(t);
+  const hostile = needsHuman(t) || /\b(lawyers?|solicitors?|barristers?|legal (action|team|counsel)|sue|cease|desist|defamation|harassment|spam(ming)?|report(ing)? you|ndpc|data protection commission)\b/.test(t);
   if (hostile) return { label: 'escalate_human', confidence: 0.9, signals: ['legal-or-hostile'], suspicious: false };
   const ooo = /\b(out of office|ooo|on leave|currently away|annual leave|vacation|automatic reply)\b/.test(t);
   if (ooo) return { label: 'out_of_office', confidence: 0.93, signals: ['ooo-keyword'], suspicious: false };
@@ -25,7 +25,7 @@ export function classifyReply(text) {
   if (notNow) return { label: 'not_interested', confidence: 0.7, signals: ['not-now-phrase'], suspicious: false };
   const notInt = /\b(not interested|no thanks|not for us|wrong person|not a priority|no longer interested|please remove)\b/.test(t);
   if (notInt) return { label: 'not_interested', confidence: 0.85, signals: ['not-interested-keyword'], suspicious: false };
-  const pricing = /\b(price|cost|fee|how much|quote|budget|retainer|payment|invoice (me|us)|charges)\b/.test(t);
+  const pricing = /\b(price|cost|fees?|charges?|how much|quote|budget|retainer|payment)\b/.test(t);
   if (pricing) return { label: 'pricing', confidence: /\?|how much|what (does|is).*(cost|price|fee)/.test(t) ? 0.75 : 0.6, signals: ['pricing-keyword'], suspicious: false };
   const meeting = /\b(call|meet(ing)?|zoom|teams|meet|demo|15.?min|20.?min|schedule|available|calendar|slot|time works)\b/.test(t);
   if (meeting) return { label: 'meeting', confidence: 0.75, signals: ['meeting-keyword'], suspicious: false };

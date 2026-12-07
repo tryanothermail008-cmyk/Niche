@@ -22,6 +22,7 @@ import { verifyAuditChain, auditSummary } from './audit.mjs';
 import { getState, promote, demote, pauseSends, resumeSends } from './state.mjs';
 import { listAlerts, ackAlert, repeatUnacked } from './alert.mjs';
 import { checkHeartbeats, getHeartbeats, touchHeartbeat } from './watchdog.mjs';
+import { runGolden } from './golden.mjs';
 const args = process.argv.slice(2);
 const cmd = args[0] || 'help';
 const flag = (name) => { const i = args.findIndex(a => a === `--${name}`); if (i === -1) return undefined; const v = args[i + 1]; return (!v || v.startsWith('--')) ? true : v; };
@@ -73,6 +74,7 @@ Commands:
   alerts-repeat                    Emit the due 2h and 4h repeats for unacked alerts
   watchdog                         One check of heartbeats; stale component → alert + pause sending
   heartbeat [component]            Touch a heartbeat manually (poller|autopilot|system)
+  golden                             Run the golden set (50+ replies, 20 drafts); exits 1 on any regression
 `);
   process.exit(0);
 }
@@ -117,6 +119,7 @@ else if (cmd === 'alerts-ack') json(ackAlert(posArg(0)));
 else if (cmd === 'alerts-repeat') json({ repeated: await repeatUnacked() });
 else if (cmd === 'watchdog') json(checkHeartbeats({}));
 else if (cmd === 'heartbeat') json(touchHeartbeat(posArg(0) || 'system', true, 'manual'));
+else if (cmd === 'golden') { const r = await runGolden(); json(r); process.exit(r.failures.length ? 1 : 0); }
 else if (cmd === 'state') json(getState());
 else if (cmd === 'promote') json(promote({ level: Number(flag('level')), by: flag('by'), evidence: flag('evidence') }));
 else if (cmd === 'demote') json(demote({ reason: flag('reason'), detail: flag('detail') || '', by: 'founder_cli' }));
