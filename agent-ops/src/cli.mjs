@@ -20,6 +20,8 @@ import { config } from './config.mjs';
 import { listSuppressions, addSuppression, removeSuppression, seedFromLeads } from './suppression.mjs';
 import { verifyAuditChain, auditSummary } from './audit.mjs';
 import { getState, promote, demote, pauseSends, resumeSends } from './state.mjs';
+import { listAlerts, ackAlert, repeatUnacked } from './alert.mjs';
+import { checkHeartbeats, getHeartbeats, touchHeartbeat } from './watchdog.mjs';
 const args = process.argv.slice(2);
 const cmd = args[0] || 'help';
 const flag = (name) => { const i = args.findIndex(a => a === `--${name}`); if (i === -1) return undefined; const v = args[i + 1]; return (!v || v.startsWith('--')) ? true : v; };
@@ -66,6 +68,11 @@ Commands:
   demote --reason bounce_rate|spam_complaint|blocklist|optedout_contact|wrong_or_risky_reply|poller_offline|manual [--detail ...]
   pause --reason "..."          Founder pause of all sends/auto-replies
   resume --by "Name" --evidence "..."  Founder-only, evidence required
+  alerts                             List alerts (unacked marked)
+  alerts-ack <id>                   Acknowledge an alert (stops 2h/4h repeats)
+  alerts-repeat                    Emit the due 2h and 4h repeats for unacked alerts
+  watchdog                         One check of heartbeats; stale component → alert + pause sending
+  heartbeat [component]            Touch a heartbeat manually (poller|autopilot|system)
 `);
   process.exit(0);
 }
@@ -105,7 +112,12 @@ else if (cmd === 'suppression') {
   else if (sub === 'remove') json(removeSuppression({ id: flag('id'), by: flag('by'), evidence: flag('evidence') }));
   else if (sub === 'seed') json(seedFromLeads((await import('./store.mjs')).loadLeads()));
   else { console.error('suppression subcommand: list|add|remove|seed'); process.exit(2); }
-} else if (cmd === 'state') json(getState());
+} else if (cmd === 'alerts') json(listAlerts({}));
+else if (cmd === 'alerts-ack') json(ackAlert(posArg(0)));
+else if (cmd === 'alerts-repeat') json({ repeated: await repeatUnacked() });
+else if (cmd === 'watchdog') json(checkHeartbeats({}));
+else if (cmd === 'heartbeat') json(touchHeartbeat(posArg(0) || 'system', true, 'manual'));
+else if (cmd === 'state') json(getState());
 else if (cmd === 'promote') json(promote({ level: Number(flag('level')), by: flag('by'), evidence: flag('evidence') }));
 else if (cmd === 'demote') json(demote({ reason: flag('reason'), detail: flag('detail') || '', by: 'founder_cli' }));
 else if (cmd === 'pause') json(pauseSends({ reason: flag('reason') || 'founder pause', by: 'founder' }));

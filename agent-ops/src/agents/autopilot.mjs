@@ -16,6 +16,7 @@ import { sendViaSmtp } from './outbox.mjs';
 import { audit } from '../audit.mjs';
 import { getState, isPaused } from '../state.mjs';
 import { inSendWindow, sendsToday, dailyAllowance, assertGovernorOk } from '../governor.mjs';
+import { touchHeartbeat } from '../watchdog.mjs';
 
 // Kill switch: env AUTOPILOT_KILL=1/true or the file agent-ops/.autopilot-kill.
 // Checked before ANY send; pipeline steps still run (they are safe/offline).
@@ -128,6 +129,7 @@ export async function autopilot({ csv, web = false, draftLimit = 10, cap } = {})
   saveLeads(leads);
   if (!gate.ok) logEvent({ kind: 'autopilot.send_skipped', reason: gate.reason, candidates: candidates.length });
   summary.send = { gate: gate.ok ? 'enabled' : gate.reason, cap: capN, sentToday, candidates: candidates.length, window_ok: windowOk, outcomes };
+  touchHeartbeat('autopilot', true, `autopilot pass complete; sends this run: ${outcomes.filter(o => o.action === 'sent').length}`);
   summary.finished_at = new Date().toISOString();
   logEvent({ kind: 'autopilot.run', killed: summary.killed, sentToday, cap: capN, candidates: candidates.length });
   return summary;

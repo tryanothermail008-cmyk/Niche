@@ -528,3 +528,58 @@ test('pricing reply gets diagnostic-band answer only (never sprint/retainer figu
   assert.doesNotMatch(body, /₦15m|₦2m–₦8m|sprint is|retainer is/i);
   fs6.rmSync('/tmp/agent-ops-test-data/leads.json', { force: true });
 });
+
+// --- Phase 1 step 8: escalation alerts + watchdog heartbeat (Rules §Escalation matrix; §Audit heartbeat) ---
+test('alert: log_only when no webhook (never faked delivered); append-only JSONL with id', async () => {
+  const fs7 = await import('node:fs');
+  const fp = '/tmp/agent-ops-test-data/alerts.jsonl';
+  fs7.rmSync(fp, { force: true });
+  const saved = process.env.ALERT_WEBHOOK_URL; delete process.env.ALERT_WEBHOOK_URL;
+  const { alert, listAlerts, ackAlert } = await import('../src/alert.mjs');
+  const r = await alert({ severity: 'high', summary: 'test alert path', lines: ['happened', 'agent held fire', 'founder decides'], target: 'lead_x', source: 'test' });
+  assert.equal(r.delivered, 'log_only');
+  const rows = listAlerts({});
+  assert.equal(rows.length, 1);
+  assert.match(rows[0].id, /^alrt_/);
+  ackAlert(rows[0].id);
+  if (saved) process.env.ALERT_WEBHOOK_URL = saved;
+  fs7.rmSync(fp, { force: true });
+});
+
+test('watchdog: missing heartbeat → alert + sends paused; fresh heartbeat → ok', async () => {
+  const fs7 = await import('node:fs');
+  fs7.rmSync('/tmp/agent-ops-test-data/heartbeat.json', { force: true });
+  fs7.rmSync('/tmp/agent-ops-test-data/state.json', { force: true });
+  fs7.rmSync('/tmp/agent-ops-test-data/alerts.jsonl', { force: true });
+  const { checkHeartbeats, touchHeartbeat } = await import('../src/watchdog.mjs');
+  const st = await import('../src/state.mjs');
+  assert.equal(st.isPaused(), false);
+  const r = checkHeartbeats({ maxAgeMinutes: 15 });
+  assert.equal(r.ok, false);
+  assert.equal(st.isPaused(), true, 'watchdog paused sending');
+  const { listAlerts } = await import('../src/alert.mjs');
+  assert.ok(listAlerts({}).some(a => a.source === 'watchdog'));
+  st.resumeSends({ by: 'Founder', evidence: 'watchdog investigated; mailbox reachable again' });
+  touchHeartbeat('poller', true, 'poll 0 saved'); touchHeartbeat('autopilot', true, 'pass complete');
+  assert.equal(checkHeartbeats({ maxAgeMinutes: 15 }).ok, true);
+  fs7.rmSync('/tmp/agent-ops-test-data/state.json', { force: true });
+  fs7.rmSync('/tmp/agent-ops-test-data/heartbeat.json', { force: true });
+  fs7.rmSync('/tmp/agent-ops-test-data/alerts.jsonl', { force: true });
+});
+
+test('demotion fires an escalation alert (governor → founder, 15 min tier)', async () => {
+  const fs7 = await import('node:fs');
+  fs7.rmSync('/tmp/agent-ops-test-data/state.json', { force: true });
+  fs7.rmSync('/tmp/agent-ops-test-data/alerts.jsonl', { force: true });
+  const st = await import('../src/state.mjs');
+  st.promote({ level: 1, by: 'Founder', evidence: 'gate0' });
+  st.promote({ level: 2, by: 'Founder', evidence: '50 sends clean' });
+  st.demote({ reason: 'spam_complaint', detail: 'test complaint' });
+  await new Promise(r => setImmediate(r)); // alert delivery is async; log_only path resolves in-process
+  await new Promise(r => setImmediate(r));
+  const { listAlerts } = await import('../src/alert.mjs');
+  const found = listAlerts({}).some(a => a.source === 'governor' && /auto-demotion/.test(a.summary));
+  assert.ok(found, 'governor alert written');
+  fs7.rmSync('/tmp/agent-ops-test-data/state.json', { force: true });
+  fs7.rmSync('/tmp/agent-ops-test-data/alerts.jsonl', { force: true });
+});

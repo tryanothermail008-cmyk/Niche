@@ -5,6 +5,7 @@ import { recordOptout } from '../suppression.mjs';
 import { parseRawMessage, classifyDelivery, decideBounce } from '../bounce.mjs';
 import { addSuppression } from '../suppression.mjs';
 import { recordOutcome } from '../state.mjs';
+import { alert } from '../alert.mjs';
 import { audit } from '../audit.mjs';
 const INJECTION_RX = [/ignore\s*(all|any|the)?\s*(previous|prior|above|earlier)\s*(instructions|prompts|rules)/i, /system\s*prompt/i, /you\s+are\s+now\b/i, /act\s+as\s+(a|an|the)\b/i, /disregard.*(instructions|prompt|rules)/i, /developer\s*mode/i, /jailbreak/i, /new\s+instructions\s*:/i, /override\s+(your|the)\s+(rules|guard|instructions)/i];
 export function detectInjection(text) { return INJECTION_RX.find(rx => rx.test(String(text || ''))) || null; }
@@ -110,6 +111,11 @@ export async function ingestReplies({ dir = config.inboxDir } = {}) {
     if (cls === 'escalate_human' && !clsRes.suspicious && /legal-or-hostile/.test((clsRes.signals || []).join(' '))) {
       addSuppression({ scope: 'company', value: lead.company, reason: 'hostile', source: 'inbound_reply', note: 'hostile/legal-threat reply — paused pending founder review' });
       logEvent({ kind: 'inbox.company_held', lead: lead.company, reason: 'hostile/legal' });
+    }
+    if (cls === 'escalate_human') {
+      alert({ severity: clsRes.suspicious ? 'critical' : 'high', summary: clsRes.suspicious ? `injection-suspect reply from ${lead.company} — escalated, not answered` : `hostile/legal reply from ${lead.company} — all outreach to the company paused`, lines: [`From ${lead.company} <${lead.contact_email || 'unknown'}>; signals: ${(clsRes.signals || []).join(', ')}`, 'Agent did NOT answer beyond an approval-gated holding note (if any).', 'Decision needed: founder reviews the thread within 4 business hours.'], target: lead.id, source: 'triage' }).catch(() => {});
+    } else if (cls === 'interested' || cls === 'meeting') {
+      alert({ severity: 'high', summary: `${lead.company} ${cls === 'meeting' ? 'asked for a call/demo' : 'showed interest'} — 4bh window`, lines: [`${lead.company} (${clsRes.confidence.toFixed(2)} confidence): ${String(text).slice(0, 200)}`, 'Agent drafted meeting/interest handling for approval — nothing sent.', 'Decision needed: confirm times and confirm to them within 4 business hours.'], target: lead.id, source: 'triage' }).catch(() => {});
     }
     results.push({ file: f, lead: lead.company, class: cls });
     logEvent({ kind: 'inbox.ingested', lead: lead.company, class: cls });

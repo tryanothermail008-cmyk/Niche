@@ -10,6 +10,7 @@ import fs from 'node:fs'; import path from 'node:path';
 import { config } from './config.mjs';
 import { logEvent } from './store.mjs';
 import { audit } from './audit.mjs';
+import { alert } from './alert.mjs';
 
 const STATE_FILE = () => path.join(config.dataDir, 'state.json');
 const FIRST_DEMOTION_REASONS = new Set(['bounce_rate', 'spam_complaint', 'blocklist', 'optedout_contact', 'wrong_or_risky_reply', 'poller_offline', 'manual']);
@@ -55,6 +56,7 @@ export function demote({ reason, detail = '', by = 'governor' } = {}) {
   d.demotions.push({ reason, detail: String(detail).slice(0, 300), from: before, to: after, at: nowIso() });
   save(d);
   logEvent({ kind: 'autonomy.demoted', reason, from: before, to: after });
+  alert({ severity: 'high', summary: `governor auto-demotion: ${reason} — Level ${before} → ${after}, sends paused`, lines: [`Trigger: ${reason}. ${detail}`.trim(), 'Sending is PAUSED. Only the founder can resume (cli resume --by ... --evidence ...).', 'Decision needed: investigate, fix, then resume — or hold.'], source: 'governor' }).catch(() => {});
   audit({ agent: 'governor', action: 'demote', target: 'system', output: `level ${before} → ${after}; pause ON`, ruleChecks: { passed: [], failed: [reason] }, approval: { status: 'automatic', approver: null }, autonomyLevel: after, note: String(detail).slice(0, 200) });
   return { demoted: true, from: before, level: after, paused: true, reason };
 }

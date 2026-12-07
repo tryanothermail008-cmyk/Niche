@@ -8,12 +8,9 @@ import fs from 'node:fs'; import path from 'node:path';
 import { config } from '../config.mjs';
 import { logEvent } from '../store.mjs';
 import { audit } from '../audit.mjs';
-const HEARTBEAT = () => path.join(config.dataDir, 'heartbeat.json');
-function beat(component, ok, note = '') {
-  let hb = {}; try { hb = JSON.parse(fs.readFileSync(HEARTBEAT(), 'utf8')); } catch {}
-  hb[component] = { at: new Date().toISOString(), ok, note };
-  const fp = HEARTBEAT(); const tmp = fp + '.tmp'; fs.mkdirSync(path.dirname(fp), { recursive: true }); fs.writeFileSync(tmp, JSON.stringify(hb, null, 2)); fs.renameSync(tmp, fp);
-}
+import { touchHeartbeat } from '../watchdog.mjs';
+import { alert } from '../alert.mjs';
+const beat = (component, ok, note = '') => touchHeartbeat(component, ok, note);
 export async function pollMailbox({ limit = 25 } = {}) {
   if (!(config.imap.host && config.imap.user && config.imap.pass)) {
     beat('poller', false, 'not_configured');
@@ -46,6 +43,7 @@ export async function pollMailbox({ limit = 25 } = {}) {
     return { ok: true, saved };
   } catch (err) {
     beat('poller', false, String(err?.message || err).slice(0, 200));
+    alert({ severity: 'high', summary: `mailbox poll failed: ${String(err?.message || err).slice(0, 120)}`, lines: ['IMAP poll errored.', 'Sending pauses via watchdog if heartbeat stays stale.', 'Decision needed: check IMAP_* creds / mailbox connectivity.'], source: 'poller' }).catch(() => {});
     logEvent({ kind: 'mailbox.poll_failed', error: String(err?.message || err) });
     return { ok: false, reason: String(err?.message || err) };
   }
