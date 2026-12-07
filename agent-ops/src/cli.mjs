@@ -78,6 +78,7 @@ Commands:
   golden                             Run the golden set (50+ replies, 20 drafts); exits 1 on any regression
   control-room                       Start the private Control Room on http://127.0.0.1:8788 (loopback only, passkey login)
   control-room-auth-reset             Wipe the enrolled passkey (on this machine only) and allow first-visit re-enrolment
+  alerts-test                        Fire one harmless test alert to your phone channel; reports delivered:'webhook' ONLY after a real HTTP 2xx, else log_only
 `);
   process.exit(0);
 }
@@ -136,4 +137,10 @@ else if (cmd === 'config') {
 }
 else if (cmd === 'control-room') { await import('./control-room/server.mjs'); }
 else if (cmd === 'control-room-auth-reset') { const r = resetEnrollment(); logEvent({ kind: 'controlroom.auth_reset', by: 'founder_cli' }); json({ ...r, note: 'Passkey wiped on this machine. Next visit to the control room re-enrols a device. Nothing else was changed.' }); }
+else if (cmd === 'alerts-test') {
+  const { alert } = await import('./alert.mjs');
+  const before = process.env.ALERT_WEBHOOK_URL ? 'webhook configured' : 'NO webhook configured (alerts are log_only — they are NOT reaching your phone)';
+  const r = await alert({ severity: 'low', summary: 'TEST alert from TaxOps Control Room — harmless, you can ignore this', lines: ['This is a wiring test only. Nothing about real leads or clients is in it.', '', ''], source: 'control-room-test' });
+  json({ channel_before: before, delivered: r.delivered, id: r.id, honest_note: r.delivered === 'webhook' ? 'Delivered to your bridge and accepted (HTTP 2xx). Check your phone.' : 'NOT delivered to your phone. Set ALERT_WEBHOOK_URL in agent-ops/.env and re-run — until then alerts stay in agent-ops/data/alerts.jsonl only.' });
+}
 else { console.error(`Unknown command: ${cmd}\nRun: node agent-ops/src/cli.mjs help`); process.exit(2); }

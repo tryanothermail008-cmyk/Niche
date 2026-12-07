@@ -150,3 +150,105 @@ test('plain-words audit: no technical term appears on any screen', async () => {
     }
   }
 });
+
+// ---------- Phase 2: Safety view ----------
+test('Safety screen uses plain words only (banned-term audit extends to Safety)', async () => {
+  wipe();
+  const { BANNED_TERMS } = await import('../src/control-room/labels.mjs');
+  const pages = await import('../src/control-room/pages.mjs');
+  const { safetyModel } = await import('../src/control-room/state.mjs');
+  const html = pages.pageSafety(safetyModel(), true);
+  const lower = html.toLowerCase();
+  for (const term of BANNED_TERMS) assert.equal(lower.includes(term.toLowerCase()), false, `Safety screen contains banned term "${term}"`);
+  for (const forbidden of ['raise the limit', 'change the limit', 'disable safety', 'switch off practice', 'turn off the safety', 'delete the record']) assert.equal(lower.includes(forbidden), false, `Safety screen offers forbidden capability: "${forbidden}"`);
+  assert.ok(lower.includes('do-not-contact list'), 'Safety names the do-not-contact list');
+});
+
+test('A test opt-out appears on the Safety screen instantly', async () => {
+  wipe();
+  const { recordOptout } = await import('../src/suppression.mjs');
+  const { safetyModel } = await import('../src/control-room/state.mjs');
+  assert.equal(safetyModel().suppressions.length, 0, `unexpected: ${JSON.stringify(safetyModel().suppressions)}`);
+  recordOptout({ email: 'stop@testco.test', company: 'TestCo', source: 'reply' });
+  const m = safetyModel();
+  // An opt-out holds the person AND their company until the founder lifts it → 2 entries.
+  assert.equal(m.suppressions.length, 2);
+  const person = m.suppressions.find(x => x.scope === 'address');
+  assert.equal(person.value, 'stop@testco.test');
+  assert.equal(person.reason, 'optout');
+  assert.ok(m.suppressions.some(x => x.scope === 'company'), 'company hold is visible too');
+});
+
+test('A test send to an opted-out address is refused, and the refusal shows under blocked actions', async () => {
+  wipe();
+  const { recordOptout } = await import('../src/suppression.mjs');
+  const { saveLeads, loadLeads } = await import('../src/store.mjs');
+  const { approveDraft } = await import('../src/agents/outbox.mjs');
+  const { safetyModel } = await import('../src/control-room/state.mjs');
+  recordOptout({ email: 'cfo@blockedco.test', company: 'BlockedCo' });
+  saveLeads([{
+    id: 'L-block', company: 'BlockedCo', domain: 'blockedco.test', contact_email: 'cfo@blockedco.test', stage: 'drafted',
+    dossier: { facts: ['Sector: healthcare'] }, thread: [],
+    drafts: [{ id: 'D-block', leadId: 'L-block', to: 'cfo@blockedco.test', subject: 'Your VAT position', kind: 'cold', status: 'pending', body: 'Hello there.\n\nReply "stop" to opt out.\n\nITECH Groups Nigeria, 12 Broad Street, Lagos' }],
+  }]);
+  const r = await approveDraft('D-block', { execute: true });
+  assert.equal(r.ok, false, 'guarded send must refuse an opted-out recipient');
+  assert.ok((r.problems || []).some(p => /suppress|opt/i.test(p)), `refusal should name the do-not-contact reason, got: ${JSON.stringify(r.problems)}`);
+  const lead = loadLeads()[0];
+  assert.equal(lead.drafts[0].status, 'pending', 'nothing was sent; draft left untouched');
+  const blocked = safetyModel().blocked;
+  assert.ok(blocked.length >= 1, 'the refusal is recorded and visible on the Safety screen');
+  assert.ok(blocked[0].text.length > 0 && !/suppress\(scope/i.test(blocked[0].detail), 'blocked detail is plain words');
+});
+
+test('Do-not-contact removal needs a typed written-permission note, and is recorded', async () => {
+  wipe();
+  const { addSuppression, listSuppressions } = await import('../src/suppression.mjs');
+  const actions = await import('../src/control-room/actions.mjs');
+  const { entry: e } = addSuppression({ scope: 'address', value: 'x@keepme.test', reason: 'optout' });
+  assert.throws(() => actions.removeFromDoNotContact(e.id, '', 'founder'), /written permission/);
+  assert.throws(() => actions.removeFromDoNotContact(e.id, 'ok', 'founder'), /written permission/);
+  assert.throws(() => actions.removeFromDoNotContact(e.id, 'Their email of 3 Dec: "yes you may contact me again"', ''), /founder/);
+  assert.equal(listSuppressions().length, 1, 'refusals leave the entry in place');
+  const r = actions.removeFromDoNotContact(e.id, 'Their email of 3 Dec: "yes you may contact me again"', 'founder');
+  assert.equal(r.removed, true);
+  assert.equal(listSuppressions().length, 0);
+});
+
+test('Adding to the do-not-contact list blocks a send immediately', async () => {
+  wipe();
+  const actions = await import('../src/control-room/actions.mjs');
+  const { isSuppressed } = await import('../src/suppression.mjs');
+  const { safetyModel } = await import('../src/control-room/state.mjs');
+  assert.throws(() => actions.addDoNotContactEntry({ email: 'not-an-email' }, 'founder'), /does not look right/);
+  assert.throws(() => actions.addDoNotContactEntry({}, 'founder'), /Give an email/);
+  actions.addDoNotContactEntry({ email: 'Bad@TestCo.test', company: 'TestCo' }, 'founder');
+  assert.equal(isSuppressed({ email: 'bad@testco.test' }).suppressed, true);
+  const list = safetyModel().suppressions;
+  assert.equal(list.length, 2, 'both the person and the company appear on the list');
+  assert.ok(list.some(x => x.scope === 'company' && x.value === 'testco'));
+});
+
+test('alerts-test reports delivered:"webhook" only on a real 2xx, and log_only otherwise', async () => {
+  wipe();
+  const http = await import('node:http');
+  const { alert } = await import('../src/alert.mjs');
+  delete process.env.ALERT_WEBHOOK_URL;
+  const off = await alert({ severity: 'low', summary: 'TEST alert — harmless', lines: ['wiring test'], source: 'control-room-test' });
+  assert.equal(off.delivered, 'log_only', 'with no channel configured nothing may claim delivery');
+
+  let seen = null;
+  const srv = http.createServer((req, res) => { let b = ''; req.on('data', c => b += c); req.on('end', () => { seen = b; res.writeHead(200).end('ok'); }); });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  process.env.ALERT_WEBHOOK_URL = `http://127.0.0.1:${srv.address().port}/hook`;
+  const on = await alert({ severity: 'low', summary: 'TEST alert — harmless', lines: ['wiring test'], source: 'control-room-test' });
+  await new Promise(r => srv.close(r));
+  assert.equal(on.delivered, 'webhook', 'a real 200 from the bridge reports delivered');
+  assert.match(String(seen), /TEST alert/, 'the bridge actually received the text');
+
+  process.env.ALERT_WEBHOOK_URL = 'http://127.0.0.1:9/nowhere';
+  const bad = await alert({ severity: 'low', summary: 'TEST alert — harmless', lines: ['wiring test'], source: 'control-room-test' });
+  assert.notEqual(bad.delivered, 'webhook', 'an unreachable bridge never reports delivered');
+  assert.match(String(bad.delivered), /webhook_failed|webhook_http_/, `got ${bad.delivered}`);
+  delete process.env.ALERT_WEBHOOK_URL;
+});

@@ -65,7 +65,24 @@ override any safety check.
   `node agent-ops/src/cli.mjs control-room-auth-reset` (the web page can never reset it).
 - Inbound email is shown as escaped plain text; any instructions inside it are treated as data only.
 - Every click is written to the audit log. DRY_RUN stays on; nothing is sent without your approval.
-- Build status: phase 1 ("minimal room") built; phases 2–5 per docs/control-room-guide.md are not built.
+- Build status: phase 1 ("minimal room") and phase 2 ("Safety") built; phases 3–5 per docs/control-room-guide.md are not built.
+
+### Phase 2 — Safety view
+
+`/safety` (linked from More, and from red items on Today) shows, in plain words:
+
+- **Do-not-contact list** — every entry with when and why; add a person/company/domain (takes effect instantly);
+  **remove only with the founder's name plus a typed written-permission note** (`removeSuppression` is never bypassed,
+  and no agent path exists to it). An opt-out holds the person *and* their company until you lift it.
+- **Blocked actions** — refusals read from the audit chain (a send stopped by a check, a rejected draft, a removal, a slow-down).
+- **Times the system slowed itself down** — automatic demotions in plain words, and whether sending is paused.
+- **Email identity checks** — "Run check now" calls the real SPF/DMARC/DKIM check and records the result.
+- **Safety limits cannot be changed here** — the screen offers no way to raise caps, open hours, or disable checks.
+
+Phone alerts use the founder's bridge: put `ALERT_WEBHOOK_URL` in `agent-ops/.env` (never commit it), then run
+`node agent-ops/src/cli.mjs alerts-test`. It prints `delivered: "webhook"` **only** after the bridge returns HTTP 2xx;
+with no URL, an unreachable URL, or an error it honestly reports `log_only` / `webhook_failed` / `webhook_http_<status>`
+and the alert stays in `agent-ops/data/alerts.jsonl`. The Safety screen shows "not connected yet" until a real delivery exists.
 
 ## Autopilot (scheduled daily job)
 
