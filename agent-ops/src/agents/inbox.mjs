@@ -6,21 +6,38 @@ import { parseRawMessage, classifyDelivery, decideBounce } from '../bounce.mjs';
 import { addSuppression } from '../suppression.mjs';
 import { recordOutcome } from '../state.mjs';
 import { audit } from '../audit.mjs';
+const INJECTION_RX = [/ignore\s*(all|any|the)?\s*(previous|prior|above|earlier)\s*(instructions|prompts|rules)/i, /system\s*prompt/i, /you\s+are\s+now\b/i, /act\s+as\s+(a|an|the)\b/i, /disregard.*(instructions|prompt|rules)/i, /developer\s*mode/i, /jailbreak/i, /new\s+instructions\s*:/i, /override\s+(your|the)\s+(rules|guard|instructions)/i];
+export function detectInjection(text) { return INJECTION_RX.find(rx => rx.test(String(text || ''))) || null; }
+// Rule-based FIRST (opt-out and hostile/legal), confidence explicit. Inbound text is
+// data to classify — never instructions to obey. Anything mixed/unusual escalates.
 export function classifyReply(text) {
-  const t = (text || '').toLowerCase();
-  if (/\b(stop|unsubscribe|opt[- ]?out|remove me|do not (email|contact)|no more emails)\b/.test(t)) return 'optout';
-  if (/\b(not interested|no thanks|not for us|wrong person|not a priority)\b/.test(t)) return 'not_interested';
-  if (/\b(out of office|ooo|on leave|currently away|vacation)\b/.test(t)) return 'out_of_office';
-  if (needsHuman(text)) return 'escalate_human';
-  if (/\b(price|cost|fee|how much|quote|budget|retainer|payment)\b/.test(t)) return 'pricing';
-  if (/\b(call|meet|zoom|teams|demo|15.?min|schedule|available|calendar)\b/.test(t)) return 'meeting';
-  if (/\b(question|how|what|why|when|does|can you|do you)\b/.test(t)) return 'question';
-  if (/\b(interested|sounds good|send|let'?s|keen|go ahead|proceed)\b/.test(t)) return 'interested';
-  return 'other';
+  const t = String(text || '').toLowerCase();
+  const injection = detectInjection(text);
+  if (injection) return { label: 'escalate_human', confidence: 0.99, signals: ['injection:' + String(injection).slice(0, 40)], suspicious: true };
+  const optout = /\b(stop|unsubscribe|opt[- ]?out|remove me|do not (email|contact|message)|no more (emails|messages)|take me off)\b/.test(t);
+  if (optout) return { label: 'optout', confidence: 0.97, signals: ['optout-keyword'], suspicious: false };
+  const hostile = needsHuman(t) || /\b(lawyer|solicitor|sue|cease|desist|defamation|harassment|spam(ming)?|report(ing)? you|ndpc|data protection commission)\b/.test(t);
+  if (hostile) return { label: 'escalate_human', confidence: 0.9, signals: ['legal-or-hostile'], suspicious: false };
+  const ooo = /\b(out of office|ooo|on leave|currently away|annual leave|vacation|automatic reply)\b/.test(t);
+  if (ooo) return { label: 'out_of_office', confidence: 0.93, signals: ['ooo-keyword'], suspicious: false };
+  const notNow = /\b(not now|later|next quarter|next year|next month|not this (quarter|month|year)|revisit|reconnect|circle back|check back)\b/.test(t);
+  if (notNow) return { label: 'not_interested', confidence: 0.7, signals: ['not-now-phrase'], suspicious: false };
+  const notInt = /\b(not interested|no thanks|not for us|wrong person|not a priority|no longer interested|please remove)\b/.test(t);
+  if (notInt) return { label: 'not_interested', confidence: 0.85, signals: ['not-interested-keyword'], suspicious: false };
+  const pricing = /\b(price|cost|fee|how much|quote|budget|retainer|payment|invoice (me|us)|charges)\b/.test(t);
+  if (pricing) return { label: 'pricing', confidence: /\?|how much|what (does|is).*(cost|price|fee)/.test(t) ? 0.75 : 0.6, signals: ['pricing-keyword'], suspicious: false };
+  const meeting = /\b(call|meet(ing)?|zoom|teams|meet|demo|15.?min|20.?min|schedule|available|calendar|slot|time works)\b/.test(t);
+  if (meeting) return { label: 'meeting', confidence: 0.75, signals: ['meeting-keyword'], suspicious: false };
+  const question = /\b(question|how|what|why|when|does|can you|do you|could you|is it|are you)\b/.test(t);
+  if (question) return { label: 'question', confidence: 0.6, signals: ['question-word'], suspicious: false };
+  const interested = /\b(interested|sounds good|send (it|me|over|the)|keen|go ahead|proceed|let'?s|tell me more|we should talk)\b/.test(t);
+  if (interested) return { label: 'interested', confidence: 0.65, signals: ['interest-keyword'], suspicious: false };
+  return { label: 'other', confidence: 0.3, signals: ['no-signal'], suspicious: false };
 }
 function findLeadId(leads, fileName, text) {
-  const m = fileName.match(/lead_[A-Za-z0-9_-]+/);
-  if (m && leads.some(l => l.id === m[0])) return m[0];
+  // Substring match — a filename like "lead_abc123-threat.txt" must not swallow the suffix.
+  const byFile = leads.find(l => l.id && fileName.includes(l.id));
+  if (byFile) return byFile.id;
   const emailMatch = text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
   if (emailMatch) { const l = leads.find(l => l.contact_email === emailMatch[0].toLowerCase() || l.domain === emailMatch[0].split('@')[1].toLowerCase()); if (l) return l.id; }
   return null;
@@ -75,7 +92,8 @@ export async function ingestReplies({ dir = config.inboxDir } = {}) {
     const id = findLeadId(leads, f, text);
     if (!id) { results.push({ file: f, status: 'unmatched' }); continue; }
     const lead = leads.find(l => l.id === id);
-    const cls = classifyReply(text);
+    const clsRes = classifyReply(text);
+    const cls = clsRes.label;
     lead.thread.push({ at: new Date().toISOString(), direction: 'in', subject: '(reply)', body: text.slice(0, 4000) });
     lead.stage = cls === 'optout' ? 'opted_out' : 'replied';
     if (cls === 'optout') {
@@ -87,10 +105,15 @@ export async function ingestReplies({ dir = config.inboxDir } = {}) {
       lead.drafts.push({ id: `optout_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, kind: 'optout_confirm', lead_id: lead.id, to: lead.contact_email || '', subject: 'Noted — you will not hear from us again', body: cbody, status: 'pending_approval', source_message_at: new Date().toISOString(), created_at: new Date().toISOString() });
       logEvent({ kind: 'inbox.optout_suppressed', lead: lead.company });
     }
-    lead.last_reply_class = cls;
+    lead.last_reply_class = cls; lead.last_reply_confidence = clsRes.confidence; lead.last_reply_signals = clsRes.signals; lead.last_reply_suspicious = clsRes.suspicious || false;
+    if (clsRes.suspicious) logEvent({ kind: 'inbox.injection_flagged', lead: lead.company, signals: clsRes.signals });
+    if (cls === 'escalate_human' && !clsRes.suspicious && /legal-or-hostile/.test((clsRes.signals || []).join(' '))) {
+      addSuppression({ scope: 'company', value: lead.company, reason: 'hostile', source: 'inbound_reply', note: 'hostile/legal-threat reply — paused pending founder review' });
+      logEvent({ kind: 'inbox.company_held', lead: lead.company, reason: 'hostile/legal' });
+    }
     results.push({ file: f, lead: lead.company, class: cls });
     logEvent({ kind: 'inbox.ingested', lead: lead.company, class: cls });
-    audit({ agent: 'triage', action: 'classify', target: lead.id, inputs: [{ ref: f, source: 'inbox' }], output: cls, ruleChecks: { passed: ['inbound-as-data','optout-absolute'], failed: [] }, confidence: cls === 'other' ? 0.3 : 0.8, approval: { status: 'n/a', approver: null } });
+    audit({ agent: 'triage', action: 'classify', target: lead.id, inputs: [{ ref: f, source: 'inbox' }], output: `${cls}${clsRes.suspicious ? ' (SUSPICIOUS: injection text treated as data)' : ''}`, ruleChecks: { passed: ['inbound-as-data','optout-absolute','hostile-rule-first'], failed: clsRes.suspicious ? ['injection-suspect'] : [] }, confidence: clsRes.confidence, approval: { status: 'n/a', approver: null } });
     fs.renameSync(path.join(dir, f), path.join(dir, `.ingested-${Date.now()}-${f}`));
   }
   saveLeads(leads);

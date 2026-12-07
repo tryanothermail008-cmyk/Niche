@@ -11,6 +11,19 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const readFaq = () => { try { return fs.readFileSync(path.join(HERE, '..', '..', 'knowledge', 'faq.md'), 'utf8'); } catch { return ''; } };
 const tokens = (s) => String(s || '').toLowerCase().match(/[a-z]{4,}/g) || [];
 const firstNameOf = (lead) => (lead.contact_name || '').trim().split(/\s+/)[0] || 'there';
+function nextSlots(now = new Date()) {
+  const wat = (d) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', weekday: 'short', day: 'numeric', month: 'short' }).format(d);
+  const out = []; const d = new Date(now); d.setDate(d.getDate() + 1);
+  const wanted = [{ wd: 2, h: 10, m: 0 }, { wd: 3, h: 14, m: 30 }, { wd: 4, h: 9, m: 30 }];
+  for (let i = 0; i < 21 && out.length < 3; i++) {
+    const w = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', weekday: 'short' }).format(d);
+    const wd = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(w);
+    const hit = wanted.find(x => x.wd === wd);
+    if (hit) out.push(`${wat(d)} at ${String(hit.h).padStart(2,'0')}:${String(hit.m).padStart(2,'0')} WAT`);
+    d.setDate(d.getDate() + 1);
+  }
+  return out;
+}
 function bestFaqSection(question) {
   const text = readFaq();
   const q = new Set(tokens(question));
@@ -35,14 +48,18 @@ export async function draftAnswers({ limit = 20 } = {}) {
     if (!lastIn) continue;
     if ((lead.drafts || []).some(d => d.kind === 'answer' && d.source_message_at === lastIn.at && d.status !== 'rejected')) continue;
     const cls = lead.last_reply_class || 'question';
+    const conf = Number.isFinite(Number(lead.last_reply_confidence)) ? Number(lead.last_reply_confidence) : 1;
     if (cls === 'optout') continue;
-    const escalate = !!needsHuman(lastIn.body) || cls === 'escalate_human';
+    const escalate = !!needsHuman(lastIn.body) || cls === 'escalate_human' || conf < 0.6 || lead.last_reply_suspicious;
     const best = bestFaqSection(`${lastIn.body} ${cls}`);
     let body;
     if (cls === 'meeting') {
-      body = `Hi ${firstNameOf(lead)} — happy to talk. I can do Tuesday 10:00, Wednesday 14:30 or Thursday 09:30 WAT this week. Which suits?\n\n${config.senderName} — ${config.companyName}`;
+      const slots = nextSlots();
+      body = `Hi ${firstNameOf(lead)} — happy to talk. I can do ${slots.join(', ')}. Which suits?\n\n${config.senderName} — ${config.companyName}`;
     } else if (escalate) {
       body = `Hi ${firstNameOf(lead)} — this one needs a specialist on our side. I'm looping in our senior consultant and they will come back within one working day with a written answer.\n\n${config.senderName} — ${config.companyName}`;
+    } else if (cls === 'pricing') {
+      body = `Hi ${firstNameOf(lead)} — straight answer: the diagnostic is ₦1.5m–₦5m, fixed scope (5–10 working days). Anything larger is quoted only after we see your rejection data. No obligation.\n\nWant to set up a 20-minute call to walk through it?\n\n${config.senderName} — ${config.companyName}`;
     } else {
       const fact = best.title ? `On “${sanitiseFacts(best.title)}”:\n${sanitiseFacts(best.body).split('\n').slice(0, 8).join('\n')}` : 'Here is the honest answer based on our standard scope.';
       body = `Hi ${firstNameOf(lead)},\n\n${fact}\n\nIf helpful, I can send the one-page exposure template so you can self-score rejections — just say so.\n\n${config.senderName} — ${config.companyName}`;
