@@ -375,3 +375,89 @@ test('physical address absent from .env → sends blocked; present but not in bo
   assert.ok(g.problems.some(p => /does not contain the configured sender physical address/.test(p)));
   delete process.env.COMPANY_ADDRESS;
 });
+
+// --- Phase 1 step 6: bounce parser + auto-reply handling (Rules §Reply handling; Playbook build-items 3 & 6) ---
+const HARD_BOUNCE_EML = `From: Mail Delivery System <mailer-daemon@relay.example.com>\nTo: founder@itech.example.com\nSubject: Delivery failure\nContent-Type: multipart/report; report-type=delivery-status; boundary="xyz"\nMessage-ID: <bounce1@relay.example.com>\n\n--xyz\nContent-Type: text/plain\n\nDelivery to the following recipient failed permanently:\n--xyz\nContent-Type: message/delivery-status\n\nFinal-Recipient: rfc822;finance@hardbounce.test\nAction: failed\nStatus: 5.1.1\nDiagnostic-Code: smtp; 550 5.1.1 User unknown\n--xyz--\n`;
+const SOFT_BOUNCE_EML = `From: postmaster@relay.example.com\nSubject: Deferred delivery\nContent-Type: multipart/report; report-type=delivery-status; boundary="xyz"\nMessage-ID: <bounce2@relay.example.com>\n\n--xyz\nContent-Type: message/delivery-status\n\nFinal-Recipient: rfc822;finance@softbounce.test\nAction: delayed\nStatus: 4.2.1\nDiagnostic-Code: smtp; 421 mailbox full\n--xyz--\n`;
+const OOO_EML = `From: Kemi <kemi@ooo.test>\nSubject: Out of office\nAuto-Submitted: auto-generated\nMessage-ID: <ooo1@ooo.test>\n\nI am away until 12 December. I will return on 2026-12-12.\n`;
+
+test('hard bounce parsed, lead suppressed permanently, outcome recorded for demotion window', async () => {
+  const fs5 = await import('node:fs');
+  fs5.rmSync('/tmp/agent-ops-test-data/leads.json', { force: true });
+  fs5.rmSync('/tmp/agent-ops-test-data/suppression.json', { force: true });
+  fs5.rmSync('/tmp/agent-ops-test-data/state.json', { force: true });
+  const { loadLeads, saveLeads } = await import('../src/store.mjs');
+  const leads = loadLeads();
+  leads.push({ id: 'lead_hardb01', company: 'HardBounce Ltd', domain: 'hardbounce.test', contact_email: 'finance@hardbounce.test', thread: [], drafts: [], stage: 'sent', opted_out: false, do_not_contact: false, soft_bounces: 0, created_at: new Date().toISOString() });
+  saveLeads(leads);
+  const dir = '/tmp/agent-ops-test-data/inbox-bounce'; fs5.rmSync(dir, { recursive: true, force: true }); fs5.mkdirSync(dir, { recursive: true });
+  fs5.writeFileSync(dir + '/hard1.eml', HARD_BOUNCE_EML);
+  process.env.INBOX_DIR = dir;
+  const { ingestReplies } = await import('../src/agents/inbox.mjs');
+  const r = await ingestReplies({ dir });
+  const mine = loadLeads().find(l => l.id === 'lead_hardb01');
+  assert.equal(mine.stage, 'bounced');
+  const { isSuppressed } = await import('../src/suppression.mjs');
+  assert.ok(isSuppressed({ email: 'finance@hardbounce.test' }).suppressed);
+  const st = await import('../src/state.mjs');
+  assert.ok(st.getState().rolling.some(x => x.kind === 'hard_bounce'));
+  delete process.env.INBOX_DIR;
+  fs5.rmSync('/tmp/agent-ops-test-data/leads.json', { force: true });
+  fs5.rmSync('/tmp/agent-ops-test-data/suppression.json', { force: true });
+  fs5.rmSync('/tmp/agent-ops-test-data/state.json', { force: true });
+});
+
+test('soft bounce: first → retry recorded, second → suppressed (retry once then suppress)', async () => {
+  const fs5 = await import('node:fs');
+  fs5.rmSync('/tmp/agent-ops-test-data/leads.json', { force: true });
+  fs5.rmSync('/tmp/agent-ops-test-data/suppression.json', { force: true });
+  const { loadLeads, saveLeads } = await import('../src/store.mjs');
+  const leads = loadLeads();
+  leads.push({ id: 'lead_softb01', company: 'SoftBounce Ltd', domain: 'softbounce.test', contact_email: 'finance@softbounce.test', thread: [], drafts: [], stage: 'sent', opted_out: false, do_not_contact: false, soft_bounces: 0, created_at: new Date().toISOString() });
+  saveLeads(leads);
+  const dir = '/tmp/agent-ops-test-data/inbox-bounce'; fs5.rmSync(dir, { recursive: true, force: true }); fs5.mkdirSync(dir, { recursive: true });
+  const { ingestReplies } = await import('../src/agents/inbox.mjs');
+  process.env.INBOX_DIR = dir;
+  fs5.writeFileSync(dir + '/soft1.eml', SOFT_BOUNCE_EML);
+  let r = await ingestReplies({ dir });
+  assert.equal(r.results[0].action, 'retry_once');
+  fs5.writeFileSync(dir + '/soft2.eml', SOFT_BOUNCE_EML);
+  r = await ingestReplies({ dir });
+  assert.equal(r.results[0].action, 'suppressed');
+  const { isSuppressed } = await import('../src/suppression.mjs');
+  assert.ok(isSuppressed({ email: 'finance@softbounce.test' }).suppressed);
+  delete process.env.INBOX_DIR;
+  fs5.rmSync('/tmp/agent-ops-test-data/leads.json', { force: true });
+  fs5.rmSync('/tmp/agent-ops-test-data/suppression.json', { force: true });
+});
+
+test('auto-reply: classified, cadence paused via auto_reply_until, no answer drafted', async () => {
+  const fs5 = await import('node:fs');
+  fs5.rmSync('/tmp/agent-ops-test-data/leads.json', { force: true });
+  const { loadLeads, saveLeads } = await import('../src/store.mjs');
+  const leads = loadLeads();
+  leads.push({ id: 'lead_ooo01', company: 'Ooo Ltd', domain: 'ooo.test', contact_email: 'kemi@ooo.test', thread: [], drafts: [], stage: 'sent', opted_out: false, do_not_contact: false, created_at: new Date().toISOString() });
+  saveLeads(leads);
+  const dir = '/tmp/agent-ops-test-data/inbox-ooo'; fs5.rmSync(dir, { recursive: true, force: true }); fs5.mkdirSync(dir, { recursive: true });
+  fs5.writeFileSync(dir + '/lead_ooo01-reply.txt', OOO_EML);
+  process.env.INBOX_DIR = dir;
+  const { ingestReplies } = await import('../src/agents/inbox.mjs');
+  await ingestReplies({ dir });
+  const mine = loadLeads().find(l => l.id === 'lead_ooo01');
+  assert.ok(mine.auto_reply_until, 'return date captured');
+  const { draftAnswers } = await import('../src/agents/responder.mjs');
+  const ans = await draftAnswers({ limit: 5 });
+  assert.equal(ans.pending.length, 0, 'no answer drafted for out-of-office');
+  delete process.env.INBOX_DIR;
+  fs5.rmSync('/tmp/agent-ops-test-data/leads.json', { force: true });
+});
+
+test('mailbox poller reports not_configured without IMAP creds (never silently polls)', async () => {
+  const saved = { h: process.env.IMAP_HOST, u: process.env.IMAP_USER, p: process.env.IMAP_PASS };
+  delete process.env.IMAP_HOST; delete process.env.IMAP_USER; delete process.env.IMAP_PASS;
+  const { pollMailbox } = await import('../src/agents/mailbox.mjs');
+  const r = await pollMailbox();
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /IMAP_HOST/);
+  if (saved.h) process.env.IMAP_HOST = saved.h; if (saved.u) process.env.IMAP_USER = saved.u; if (saved.p) process.env.IMAP_PASS = saved.p;
+});

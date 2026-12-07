@@ -30,6 +30,7 @@ export async function draftAnswers({ limit = 20 } = {}) {
     if (pending.length >= limit) break;
     if (enforceUnsubscribe(lead)) continue;
     if (isSuppressed({ email: lead.contact_email, domain: lead.domain, company: lead.company }).suppressed) continue;
+    if (lead.auto_reply_until) { const until = Date.parse(lead.auto_reply_until); if (Number.isNaN(until) || Date.now() < until) continue; } // OOO — resume only when return date clearly passed
     const lastIn = [...(lead.thread || [])].reverse().find(m => m.direction === 'in');
     if (!lastIn) continue;
     if ((lead.drafts || []).some(d => d.kind === 'answer' && d.source_message_at === lastIn.at && d.status !== 'rejected')) continue;

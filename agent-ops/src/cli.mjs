@@ -13,6 +13,7 @@ import { bumps } from './agents/nurture.mjs';
 import { buildReport } from './agents/report.mjs';
 import { runPipeline } from './agents/orchestrator.mjs';
 import { autopilot } from './agents/autopilot.mjs';
+import { pollMailbox } from './agents/mailbox.mjs';
 import { learn } from './agents/learn.mjs';
 import { onboard } from './agents/onboard.mjs';
 import { config } from './config.mjs';
@@ -45,6 +46,7 @@ Commands:
   approve <draftId> [--execute]          Approve; --execute sends via SMTP only if DRY_RUN=false & creds set, else keeps as approved-dry-run
   reject <draftId> --reason "..."        Reject a draft
   ingest-reply [--dir path]              Ingest reply files from inbox/ (from .eml/.txt dumps)
+  poll [--limit N]                      ONE IMAP poll of unseen mail into the intake; DSNs route to bounce handling; updates heartbeat
   answer [--limit N]                     Draft answers to classified replies (pending approval)
   bumps                                  Draft day-3 / day-8 follow-ups (pending approval)
   report                                 Build pipeline report into logs/
@@ -79,6 +81,7 @@ else if (cmd === 'autopilot') { const r = await autopilot({ csv: posArg(0) ? pat
 else if (cmd === 'outbox') { json(listPending()); }
 else if (cmd === 'approve') { json(await approveDraft(posArg(0), { execute: !!flag('execute') })); }
 else if (cmd === 'reject') { json(rejectDraft(posArg(0), flag('reason') || 'not suitable')); }
+else if (cmd === 'poll') { json(await pollMailbox({ limit: Number(flag('limit') || 25) })); }
 else if (cmd === 'ingest-reply') { const r = await ingestReplies({ dir: flag('dir') || config.inboxDir }); json({ results: r.results }); }
 else if (cmd === 'answer') { const r = await draftAnswers({ limit: Number(flag('limit') || 20) }); json({ pending: r.pending }); }
 else if (cmd === 'bumps') { const r = bumps(); json({ pending: r.pending }); }
