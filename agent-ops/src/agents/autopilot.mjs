@@ -13,6 +13,7 @@ import { draftOutbound } from './copywriter.mjs';
 import { importCsv } from './prospecting.mjs';
 import { sendViaSmtp } from './outbox.mjs';
 import { audit } from '../audit.mjs';
+import { getState, isPaused } from '../state.mjs';
 
 // Kill switch: env AUTOPILOT_KILL=1/true or the file agent-ops/.autopilot-kill.
 // Checked before ANY send; pipeline steps still run (they are safe/offline).
@@ -43,6 +44,9 @@ export function sendsToday(events, now = new Date()) {
 // AUTOPILOT_SEND=true + DRY_RUN=false + SMTP creds + daily cap + kill switch.
 export function assertAutopilotSend() {
   if (autopilotKilled()) return { ok: false, reason: 'killed — AUTOPILOT_KILL=1 or agent-ops/.autopilot-kill present; sending disabled (pipeline steps still ran)' };
+  const st = getState();
+  if (st.pause.on) return { ok: false, reason: `governor pause ON (${st.pause.reason || 'paused'}) since ${st.pause.since || 'unknown'} — founder must resume with evidence` };
+  if (st.autonomy.level < 2) return { ok: false, reason: `autonomy state is Level ${st.autonomy.level}; autonomous send requires a recorded founder promotion to Level 2 (playbook ladder + entry conditions) — see 'agent-ops/src/cli.mjs state / promote'` };
   if (!config.autopilotSend) return { ok: false, reason: 'AUTOPILOT_SEND is not true — sending disabled (set AUTOPILOT_SEND=true in .env to enable autonomous send)' };
   if (config.dryRun) return { ok: false, reason: 'DRY_RUN=true — nothing is sent; set DRY_RUN=false when you are ready to send' };
   if (!config.smtp.host || !config.smtp.user || !config.smtp.pass) return { ok: false, reason: 'SMTP credentials missing (SMTP_HOST/SMTP_USER/SMTP_PASS)' };

@@ -53,7 +53,7 @@ test('autopilot send gate is disabled by default', async () => {
   const { assertAutopilotSend } = await import('../src/agents/autopilot.mjs');
   const gate = assertAutopilotSend();
   assert.equal(gate.ok, false);
-  assert.match(gate.reason, /AUTOPILOT_SEND/);
+  assert.match(gate.reason, /Level 0|AUTOPILOT_SEND/); // ladder gate now fires before the raw flag check
 });
 
 test('autopilot daily cap counts only today\'s sends', async () => {
@@ -182,4 +182,63 @@ test('audit chain verifies; tampering is detected; exports expose no update path
   v = aud.verifyAuditChain();
   assert.equal(v.ok, false);
   fs2.rmSync(fp, { force: true });
+});
+
+// --- Phase 1 step 3: autonomy-level state, pause state, automatic demotion (Rules §Process; Playbook §2) ---
+test('default state is Level 0, unpaused; autopilot gate refuses even with AUTOPILOT_SEND=true', async () => {
+  const fs3 = await import('node:fs');
+  fs3.rmSync('/tmp/agent-ops-test-data/state.json', { force: true });
+  process.env.AUTOPILOT_SEND = 'true'; process.env.DRY_RUN = 'false';
+  const { getState } = await import('../src/state.mjs');
+  assert.equal(getState().autonomy.level, 0);
+  const { assertAutopilotSend } = await import('../src/agents/autopilot.mjs');
+  const gate = assertAutopilotSend();
+  assert.equal(gate.ok, false);
+  assert.match(gate.reason, /Level 0/);
+  process.env.DRY_RUN = 'true'; delete process.env.AUTOPILOT_SEND;
+});
+
+test('promotion: founder name + evidence required; ladder moves one level at a time', async () => {
+  const fs3 = await import('node:fs');
+  fs3.rmSync('/tmp/agent-ops-test-data/state.json', { force: true });
+  const { promote } = await import('../src/state.mjs');
+  assert.throws(() => promote({ level: 1 }), /name/);
+  assert.throws(() => promote({ level: 1, by: 'Founder' }), /evidence/);
+  assert.throws(() => promote({ level: 2, by: 'Founder', evidence: '20 clean sends' }), /one level at a time/);
+  const p1 = promote({ level: 1, by: 'Founder', evidence: 'Gate 0 complete; reviewed first 20 sends' });
+  assert.equal(p1.level, 1);
+  const p2 = promote({ level: 2, by: 'Founder', evidence: '50 sends, bounce 1.9%, zero complaints, zero opt-out failures' });
+  assert.equal(p2.level, 2);
+  const { getState } = await import('../src/state.mjs');
+  assert.match(getState().autonomy.evidence, /bounce/);
+  fs3.rmSync('/tmp/agent-ops-test-data/state.json', { force: true });
+});
+
+test('complaint triggers automatic demotion + pause; resume needs founder evidence', async () => {
+  const fs3 = await import('node:fs');
+  fs3.rmSync('/tmp/agent-ops-test-data/state.json', { force: true });
+  const st = await import('../src/state.mjs');
+  st.promote({ level: 1, by: 'Founder', evidence: 'gate0' });
+  st.promote({ level: 2, by: 'Founder', evidence: '50 clean sends' });
+  const r = st.demote({ reason: 'spam_complaint', detail: 'SpamCop report received' });
+  assert.equal(r.demoted, true); assert.equal(r.level, 1);
+  assert.equal(st.isPaused(), true);
+  assert.throws(() => st.resumeSends({ by: '', evidence: 'any' }), /name/);
+  assert.throws(() => st.resumeSends({ by: 'Founder' }), /evidence/);
+  st.resumeSends({ by: 'Founder', evidence: 'abuse desk confirmed no further listing; root cause fixed' });
+  assert.equal(st.isPaused(), false);
+  fs3.rmSync('/tmp/agent-ops-test-data/state.json', { force: true });
+});
+
+test('rolling 50-send window demotes at >5% hard bounces', async () => {
+  const fs3 = await import('node:fs');
+  fs3.rmSync('/tmp/agent-ops-test-data/state.json', { force: true });
+  const st = await import('../src/state.mjs');
+  st.promote({ level: 1, by: 'Founder', evidence: 'gate0' });
+  st.promote({ level: 2, by: 'Founder', evidence: '50 clean sends' });
+  for (let i = 0; i < 50; i++) st.recordOutcome({ kind: 'send' });
+  for (let i = 0; i < 3; i++) st.recordOutcome({ kind: 'hard_bounce' }); // 3/50 = 6% > 5%
+  assert.equal(st.currentLevel(), 1);
+  assert.equal(st.isPaused(), true);
+  fs3.rmSync('/tmp/agent-ops-test-data/state.json', { force: true });
 });

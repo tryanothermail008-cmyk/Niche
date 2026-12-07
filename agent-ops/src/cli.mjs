@@ -18,6 +18,7 @@ import { onboard } from './agents/onboard.mjs';
 import { config } from './config.mjs';
 import { listSuppressions, addSuppression, removeSuppression, seedFromLeads } from './suppression.mjs';
 import { verifyAuditChain, auditSummary } from './audit.mjs';
+import { getState, promote, demote, pauseSends, resumeSends } from './state.mjs';
 const args = process.argv.slice(2);
 const cmd = args[0] || 'help';
 const flag = (name) => { const i = args.findIndex(a => a === `--${name}`); if (i === -1) return undefined; const v = args[i + 1]; return (!v || v.startsWith('--')) ? true : v; };
@@ -58,6 +59,11 @@ Commands:
   suppression seed                      One-time migration: copy opted-out lead flags into the artifact
   audit-verify                       Verify hash chain + count blocked actions
   audit-summary                      Counts by action + chain check
+  state                              Show autonomy level, pause state, promotion evidence, demotion history
+  promote --level N --by "Name" --evidence "..."   Founder-only ladder promotion (one level at a time)
+  demote --reason bounce_rate|spam_complaint|blocklist|optedout_contact|wrong_or_risky_reply|poller_offline|manual [--detail ...]
+  pause --reason "..."          Founder pause of all sends/auto-replies
+  resume --by "Name" --evidence "..."  Founder-only, evidence required
 `);
   process.exit(0);
 }
@@ -96,7 +102,12 @@ else if (cmd === 'suppression') {
   else if (sub === 'remove') json(removeSuppression({ id: flag('id'), by: flag('by'), evidence: flag('evidence') }));
   else if (sub === 'seed') json(seedFromLeads((await import('./store.mjs')).loadLeads()));
   else { console.error('suppression subcommand: list|add|remove|seed'); process.exit(2); }
-} else if (cmd === 'audit-verify') json(verifyAuditChain());
+} else if (cmd === 'state') json(getState());
+else if (cmd === 'promote') json(promote({ level: Number(flag('level')), by: flag('by'), evidence: flag('evidence') }));
+else if (cmd === 'demote') json(demote({ reason: flag('reason'), detail: flag('detail') || '', by: 'founder_cli' }));
+else if (cmd === 'pause') json(pauseSends({ reason: flag('reason') || 'founder pause', by: 'founder' }));
+else if (cmd === 'resume') json(resumeSends({ by: flag('by'), evidence: flag('evidence') }));
+else if (cmd === 'audit-verify') json(verifyAuditChain());
 else if (cmd === 'audit-summary') json(auditSummary());
 else if (cmd === 'config') {
   const { llmApiKey, smtp, imap, braveKey, serpKey, ...rest } = config;
