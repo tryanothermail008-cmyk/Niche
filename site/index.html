@@ -126,7 +126,7 @@ details p{margin-top:.4rem;font-size:.92rem;color:var(--muted)}
     <div class="proof">Grounded in the current rules: Rev360 (launched 30 Apr 2026) · unified Tax ID (18 May 2026) · MBS large-taxpayer enforcement from 1 Jul 2026 · NTAA ss.103/104 penalties — ₦1,000,000 first day, ₦10,000/day, plus ₦200k + 100% of tax + MPR interest.</div>
   </div>
 
-  <form class="card" id="quiz" autocomplete="on">
+  <form class="card" id="quiz" autocomplete="on" novalidate>
     <h2>60-second NRS exposure check</h2>
     <p class="hint">Six questions. No email required to see your result.</p>
 
@@ -198,11 +198,11 @@ details p{margin-top:.4rem;font-size:.92rem;color:var(--muted)}
       <hr style="border:0;border-top:1px solid var(--line);margin:.8rem 0">
       <p style="font-size:.9rem;font-weight:700;color:var(--green);margin-bottom:.4rem">Get the one-page audit behind this number</p>
       <div class="qrow">
-        <input id="leadName" placeholder="Your name" required aria-label="Name">
+        <input id="leadName" placeholder="Your name" aria-label="Name" autocomplete="name">
         <input id="leadRole" placeholder="Role (e.g. Head of Finance)" aria-label="Role">
       </div>
-      <input id="leadCompany" placeholder="Company" required aria-label="Company" style="margin:.45rem 0">
-      <input id="leadEmail" type="email" placeholder="Work email" required aria-label="Work email" style="margin-bottom:.45rem">
+      <input id="leadCompany" placeholder="Company" aria-label="Company" autocomplete="organization" style="margin:.45rem 0">
+      <input id="leadEmail" type="email" placeholder="Work email" aria-label="Work email" autocomplete="email" style="margin-bottom:.45rem">
       <textarea id="leadNote" rows="2" placeholder="Anything we should look at first? (optional)" aria-label="Note"></textarea>
       <label class="consent" for="leadConsent"><input type="checkbox" id="leadConsent"> <span>I consent to ITECH GROUPS NIGERIA processing these details under <a href="/privacy.html" style="color:var(--green);font-weight:600">our Privacy Notice</a> (NDPA 2023) to respond with the one-page exposure audit. I can ask for them to be deleted at any time.</span></label>
       <p class="consent-error" id="consentError" role="alert">Please tick the consent box — or just message Olabode on WhatsApp below.</p>

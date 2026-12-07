@@ -103,10 +103,23 @@ function buildMailBody() {
     'Please send me the one-page exposure audit and propose a 15-minute call.'
   ].join('\n');
 }
+function leadError(msg, el) {
+  const note = $('sentNote');
+  if (note) { note.textContent = msg; note.style.color = '#b91c1c'; note.style.display = 'block'; }
+  try { if (el) el.focus(); } catch (e) { /* never break the page */ }
+}
 $('bookBtn').addEventListener('click', function () {
   const consent = $('leadConsent'); const err = $('consentError');
   if (consent && !consent.checked) { err.style.display = 'block'; consent.focus(); return; }
   if (err) err.style.display = 'none';
+  // Same validation the browser used to run silently on hidden fields — now visible and ours.
+  const name = String($('leadName').value || '').trim();
+  const company = String($('leadCompany').value || '').trim();
+  const email = String($('leadEmail').value || '').trim();
+  if (!name) return leadError('Add your name so the audit is addressed to you.', $('leadName'));
+  if (!company) return leadError('Add your company so we can pull the right records.', $('leadCompany'));
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return leadError('Add a work email we can reply to (name@company.com).', $('leadEmail'));
+  const note0 = $('sentNote'); if (note0) note0.style.color = '';
   const msg = buildMailBody();
   if (ITECH.whatsappNumber) {
     const url = 'https://wa.me/' + ITECH.whatsappNumber + '?text=' + encodeURIComponent(msg);
@@ -114,13 +127,16 @@ $('bookBtn').addEventListener('click', function () {
     try { opened = window.open(url, '_blank', 'noopener'); } catch (e) { opened = null; }
     if (!opened) {
       // Popup blocked (common on phones / in-app browsers): go there in this tab instead.
+      $('sentNote').style.color = '';
       $('sentNote').textContent = 'Opening WhatsApp with your result — just hit send.';
       $('sentNote').style.display = 'block';
       try { window.location.href = url; return; } catch (e) { /* fall through to copy */ }
     }
+    $('sentNote').style.color = '';
     $('sentNote').textContent = 'Opening WhatsApp with your result — just hit send.';
   } else {
     navigator.clipboard.writeText(msg).catch(() => {});
+    $('sentNote').style.color = '';
     $('sentNote').textContent = 'Result copied to clipboard. Send it to ITECH via WhatsApp at ' + ITECH.displayPhone + '.';
   }
   $('sentNote').style.display = 'block';
