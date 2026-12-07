@@ -1,3 +1,4 @@
+import fs from 'node:fs'; import path from 'node:path';
 // Read-models for the Control Room screens — composed from existing Phase 1 state.
 // No mutation happens here. Plain words only (labels come from labels.mjs at render time).
 import { loadLeads, loadEvents } from '../store.mjs';
@@ -41,7 +42,7 @@ export function needsYou() {
   const unacked = listAlerts({ unackedOnly: true, limit: 20 });
   for (const a of unacked) {
     if (!['critical', 'high'].includes(a.severity)) continue;
-    items.push({ at: a.at || a.ts || new Date().toISOString(), kind: 'alert', id: a.id, severity: a.severity, text: a.summary || 'Something needs you' });
+    items.push({ at: a.at || a.ts || new Date().toISOString(), kind: 'safety', id: a.id, severity: a.severity, text: a.summary || 'Something needs you' });
   }
   for (const l of leads) {
     for (let i = 0; i < (l.thread || []).length; i++) {
@@ -107,4 +108,35 @@ export function repliesModel() {
   }
   items.sort((a, b) => (a.handled - b.handled) || (a.rank - b.rank) || Date.parse(a.at || 0) - Date.parse(b.at || 0));
   return items;
+}
+
+// ---------- Safety screen read-model (Phase 2) ----------
+import { listSuppressions } from '../suppression.mjs';
+import { readAuditTail } from '../audit.mjs';
+import { getState as getGovernorState } from '../state.mjs';
+
+const SLOW_DOWN_TEXT = {
+  bounce_rate: 'too many emails could not be delivered',
+  complaint: 'someone reported our emails',
+  blocklist: 'our address was flagged by a mail provider',
+  optout_breach: 'we contacted someone who had asked us to stop',
+  risky_reply: 'a reply looked risky',
+};
+export function slowDownModel() {
+  const d = getGovernorState();
+  const rows = (d.demotions || []).map(x => ({ at: x.at, text: `Moved itself to a safer level because ${SLOW_DOWN_TEXT[x.reason] || 'one of its safety signals tripped'}.`, detail: x.detail || '' }));
+  return { paused: d.pause.on === true, pauseReason: d.pause.reason || null, rows };
+}
+const BLOCKED_TEXT = { send_blocked: 'A send was stopped because it failed a safety check', rejected: 'A draft was rejected', do_not_contact_removed: 'An entry was removed from the do-not-contact list', demote: 'The system slowed itself down', pause: 'Sending was paused', alert_ack: 'An alert was acknowledged', draft_edited: 'A draft was edited' };
+export function blockedActionsModel(limit = 8) {
+  return readAuditTail(limit, { failedOnly: true }).map(r => ({ seq: r.seq, at: r.ts, text: BLOCKED_TEXT[r.action] || 'A safety check stopped something', detail: (r.failed || []).map(p => plainProblem(p)).join(' · ').slice(0, 300) || String(r.output || '').slice(0, 300) }));
+}
+export function identityModel() {
+  let last = null; try { last = JSON.parse(fs.readFileSync(path.join(config.dataDir, 'identity-check.json'), 'utf8')); } catch {}
+  return { address: config.senderEmail, last };
+}
+export function safetyModel() {
+  const suppressions = listSuppressions().map(e => ({ id: e.id, scope: e.scope, value: e.value, reason: e.reason, at: e.added_at, note: e.note || '' })).sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+  const unacked = listAlerts({ unackedOnly: true, limit: 5 }).map(a => ({ id: a.id, severity: a.severity, summary: a.summary, at: a.ts || a.at }));
+  return { suppressions, unackedAlerts: unacked, slowDowns: slowDownModel(), blocked: blockedActionsModel(), identity: identityModel(), phoneAlerts: process.env.ALERT_WEBHOOK_URL ? 'on' : 'off' };
 }

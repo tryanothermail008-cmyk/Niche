@@ -44,6 +44,19 @@ export function verifyAuditChain() {
   const blocked = rows.filter(r => (r.rule_checks?.failed || []).length > 0).length;
   return { ok: problems.length === 0, entries: rows.length, blocked_actions: blocked, problems };
 }
+// Raw tail reader — used by the control room Safety screen (read-only; never writes).
+export function readAuditTail(limit = 20, { failedOnly = false } = {}) {
+  const rows = readAll().filter(r => !r._unparsed);
+  const out = [];
+  for (let i = rows.length - 1; i >= 0 && out.length < limit; i--) {
+    const r = rows[i];
+    const failed = (r.rule_checks?.failed || []).length;
+    if (failedOnly && !failed) continue;
+    out.push({ seq: r.seq, ts: r.ts_wat || r.ts_utc, agent: r.agent, action: r.action, target: r.target, output: r.output || '', failed: r.rule_checks?.failed || [], autonomy_level: r.autonomy_level });
+  }
+  return out;
+}
+
 export function auditSummary() {
   const rows = readAll(); const by = {}; for (const r of rows) by[r.action] = (by[r.action] || 0) + 1;
   return { entries: rows.length, by_action: by, verify: verifyAuditChain() };
