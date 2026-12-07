@@ -26,7 +26,7 @@ export const config = {
   approvalRequired: bool(env.APPROVAL_REQUIRED, true),
   // Autopilot: unattended capped sending (opt-in). See src/agents/autopilot.mjs.
   autopilotSend: bool(env.AUTOPILOT_SEND, false),
-  autopilotDailyCap: num(env.AUTOPILOT_DAILY_SEND_CAP, 10),
+  autopilotCapOverride: env.AUTOPILOT_DAILY_SEND_CAP === undefined ? null : Math.max(0, num(env.AUTOPILOT_DAILY_SEND_CAP, 0)), // optional hard ceiling on the 5/10/15 ramp (governor.mjs)
   senderName: env.SENDER_NAME || 'Your Name',
   senderEmail: env.SENDER_EMAIL || 'founder@example.com',
   replyTo: env.REPLY_TO || env.SENDER_EMAIL || 'founder@example.com',

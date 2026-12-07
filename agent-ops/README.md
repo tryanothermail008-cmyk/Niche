@@ -60,9 +60,9 @@ Runs the whole loop headlessly: ingest replies → draft FAQ answers → day-3/d
 1. `AUTOPILOT_SEND=true` in `.env` (default `false`), and
 2. `DRY_RUN=false` and SMTP creds are set, and
 3. the kill switch is off — neither `AUTOPILOT_KILL=1` in the environment nor the file `agent-ops/.autopilot-kill` exists, and
-4. fewer than `AUTOPILOT_DAILY_SEND_CAP` sends (default 10) were recorded today in `logs/events.jsonl` (kinds `outbox.sent` + `autopilot.sent` count).
+4. fewer than today's governor allowance were recorded today (audit.jsonl action `sent`). The allowance ramps 5 → 10 → 15 per day only on clean results (≥20 then ≥50 sends, bounce <3%, zero complaints); `AUTOPILOT_DAILY_SEND_CAP` can clamp it lower but never raise it.
 
-`approved_dryrun` backlog is never auto-sent — it needs an explicit human `approve --execute`. Ineligible drafts stay in the outbox. Everything is logged (`autopilot.sent`, `autopilot.ineligible`, `autopilot.cap_reached`, `autopilot.send_skipped`, `autopilot.run`).
+``approved_dryrun` backlog is never auto-sent — it needs an explicit human `approve --execute`, and even that now passes through the same governor (window, cap, ramp, kill/pause). Ineligible drafts stay in the outbox. Everything is logged (`autopilot.sent`, `autopilot.ineligible`, `autopilot.cap_reached`, `autopilot.send_skipped`, `autopilot.run`).
 
 Scheduling (on a machine that stays up — e.g. your server, not this sandbox):
 

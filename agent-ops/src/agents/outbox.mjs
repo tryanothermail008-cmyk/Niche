@@ -3,6 +3,7 @@ import { config, assertSafeSend } from '../config.mjs';
 import { loadLeads, saveLeads, logEvent } from '../store.mjs';
 import { assertSendable } from '../guard.mjs';
 import { audit } from '../audit.mjs';
+import { assertGovernorOk } from '../governor.mjs';
 export function listPending() {
   const leads = loadLeads();
   const out = [];
@@ -15,7 +16,7 @@ export async function sendViaSmtp(draft, lead) {
   const transport = nodemailer.default.createTransport({ host: config.smtp.host, port: config.smtp.port, secure: config.smtp.secure, auth: { user: config.smtp.user, pass: config.smtp.pass } });
   await transport.sendMail({ from: `"${config.senderName}" <${config.senderEmail}>`, to: draft.to, replyTo: config.replyTo, subject: draft.subject, text: draft.body });
 }
-export async function approveDraft(id, { execute = false } = {}) {
+export async function approveDraft(id, { execute = false, now = new Date() } = {}) {
   const leads = loadLeads();
   const lead = leads.find(l => (l.drafts || []).some(d => d.id === id));
   if (!lead) return { ok: false, error: `Draft ${id} not found` };
@@ -23,6 +24,11 @@ export async function approveDraft(id, { execute = false } = {}) {
   const gate = assertSendable(draft, lead);
   if (!gate.ok) { audit({ agent: 'sender', action: 'send_blocked', target: lead.id, inputs: [{ ref: id, source: draft.kind }], output: 'compliance guard blocked', ruleChecks: { passed: [], failed: gate.problems }, approval: { status: 'blocked', approver: null } }); return { ok: false, error: 'Compliance guard blocked send', problems: gate.problems }; }
   if (execute) {
+    const gov = assertGovernorOk(now);
+    if (!gov.ok) {
+      audit({ agent: 'sender', action: 'send_blocked', target: lead.id, inputs: [{ ref: id, source: draft.kind }], output: gov.reason, ruleChecks: { passed: [], failed: ['governor'] }, approval: { status: 'blocked', approver: 'founder' } });
+      return { ok: false, error: `Governor blocked the send: ${gov.reason}` };
+    }
     const safe = assertSafeSend();
     if (!safe.ok) { // dry-run or missing creds: record as approved, not sent
       draft.status = 'approved_dryrun'; draft.decided_at = new Date().toISOString();

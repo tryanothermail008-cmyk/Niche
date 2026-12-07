@@ -36,11 +36,11 @@ Commands:
   score                                  Score ICP fit and tiering
   draft [--limit N]                      Draft cold emails (pending approval)
   pipeline <file.csv> [--web] [--drafts N]  import→research→score→draft
-  autopilot [file.csv] [--web] [--drafts N] [--cap N] [--force-window]
+  autopilot [file.csv] [--web] [--drafts N] [--cap N]
                                          Unattended full pass: ingest replies → draft answers → bumps → rescore → draft.
-                                         Sends (cap AUTOPILOT_DAILY_SEND_CAP, default 10) only when AUTOPILOT_SEND=true
-                                         AND DRY_RUN=false AND SMTP creds are set AND it is Mon–Fri 07:30–17:30 WAT
-                                         (override: --force-window). Kill switch: AUTOPILOT_KILL=1 or touch agent-ops/.autopilot-kill
+                                         Sends only at autonomy Level 2+ (recorded promotion) AND AUTOPILOT_SEND=true
+                                         AND DRY_RUN=false AND SMTP creds AND Mon–Fri 07:30–17:30 WAT AND governor cap
+                                         (5/day ramping to 10/15 on clean results). Kill switch: AUTOPILOT_KILL=1 or touch agent-ops/.autopilot-kill
   outbox                                 List drafts awaiting approval
   approve <draftId> [--execute]          Approve; --execute sends via SMTP only if DRY_RUN=false & creds set, else keeps as approved-dry-run
   reject <draftId> --reason "..."        Reject a draft

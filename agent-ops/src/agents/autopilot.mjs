@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { KILL_FILE as KILL_FILE_FN, autopilotKilled as killCheck } from '../kill.mjs';
 import { config } from '../config.mjs';
 import { loadLeads, saveLeads, logEvent, loadEvents } from '../store.mjs';
 import { assertSendable } from '../guard.mjs';
@@ -14,31 +15,18 @@ import { importCsv } from './prospecting.mjs';
 import { sendViaSmtp } from './outbox.mjs';
 import { audit } from '../audit.mjs';
 import { getState, isPaused } from '../state.mjs';
+import { inSendWindow, sendsToday, dailyAllowance, assertGovernorOk } from '../governor.mjs';
 
 // Kill switch: env AUTOPILOT_KILL=1/true or the file agent-ops/.autopilot-kill.
 // Checked before ANY send; pipeline steps still run (they are safe/offline).
-const KILL_FILE = path.join(config.root, 'agent-ops', '.autopilot-kill');
+const KILL_FILE = KILL_FILE_FN;
 // Cold outbound goes out only inside business hours in Lagos (WAT): Mon–Fri 07:30–17:30.
 // The pipeline itself runs any time; only the send loop is suppressed outside the window.
-export function inSendWindow(now = new Date()) {
-  try {
-    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(now);
-    const get = (t) => (parts.find(p => p.type === t) || {}).value;
-    const wd = get('weekday'); const mins = Number(get('hour')) * 60 + Number(get('minute'));
-    return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].includes(wd) && mins >= 450 && mins <= 1050;
-  } catch { return false; }
-}
-export function autopilotKilled() {
-  const env = String(process.env.AUTOPILOT_KILL || '').toLowerCase();
-  return env === '1' || env === 'true' || env === 'yes' || fs.existsSync(KILL_FILE);
-}
+export { inSendWindow } from '../governor.mjs';
+export const autopilotKilled = killCheck;
 
 // Count sends recorded today (local time) so the daily cap survives restarts.
-export function sendsToday(events, now = new Date()) {
-  const start = new Date(now); start.setHours(0, 0, 0, 0);
-  const t = start.toISOString();
-  return (events || []).filter(e => (e.kind === 'outbox.sent' || e.kind === 'autopilot.sent') && (e.at || '') >= t).length;
-}
+export const sendsTodayCount = () => sendsToday();
 
 // Explicit, opt-in send gate. The per-draft human approval is replaced by:
 // AUTOPILOT_SEND=true + DRY_RUN=false + SMTP creds + daily cap + kill switch.
@@ -53,7 +41,7 @@ export function assertAutopilotSend() {
   return { ok: true };
 }
 
-export async function autopilot({ csv, web = false, draftLimit = 10, cap, ignoreWindow = false } = {}) {
+export async function autopilot({ csv, web = false, draftLimit = 10, cap } = {}) {
   const summary = { started_at: new Date().toISOString(), killed: autopilotKilled(), steps: {}, send: {} };
 
   // 1) Safe, local steps: read replies, draft answers, draft follow-ups.
@@ -79,14 +67,15 @@ export async function autopilot({ csv, web = false, draftLimit = 10, cap, ignore
   const drf = await draftOutbound({ limit: draftLimit });
   summary.steps.coldDraftsPending = Array.isArray(drf?.pending) ? drf.pending.length : 0;
 
-  // 3) Send phase — capped, fully logged, kill-switched, business-hours only (WAT). Skipped drafts stay in outbox.
-  const windowOk = ignoreWindow || inSendWindow();
+  // 3) Send phase — capped by the clean-results ramp, Mon–Fri 07:30–17:30 WAT, kill/pause-gated. Skipped drafts stay in outbox.
+  const windowOk = inSendWindow();
   if (!windowOk && config.autopilotSend) {
-    logEvent({ kind: 'autopilot.outside_hours', note: 'AUTOPILOT_SEND is true but it is outside Mon–Fri 07:30–17:30 WAT — sends suppressed; pipeline steps still ran. Use --force-window to override deliberately.' });
+    logEvent({ kind: 'autopilot.outside_hours', note: 'outside Mon–Fri 07:30–17:30 WAT send window — sends suppressed; pipeline steps still ran.' });
   }
-  const capN = Number.isFinite(Number(cap)) ? Math.max(0, Number(cap)) : config.autopilotDailyCap;
+  const ramp = dailyAllowance();
+  const capN = Number.isFinite(Number(cap)) ? Math.min(Math.max(0, Number(cap)), ramp.allowance) : ramp.allowance;
   const gate = assertAutopilotSend();
-  let sentToday = sendsToday(loadEvents());
+  let sentToday = sendsToday();
   const leads = loadLeads();
   const candidates = [];
   for (const lead of leads) {
@@ -126,6 +115,7 @@ export async function autopilot({ csv, web = false, draftLimit = 10, cap, ignore
       lead.thread = lead.thread || [];
       lead.thread.push({ at: draft.sent_at, direction: 'out', subject: draft.subject, body: draft.body });
       sentToday += 1;
+      { const { recordOutcome } = await import('../state.mjs'); recordOutcome({ kind: 'send' }); }
       logEvent({ kind: 'autopilot.sent', draft: draft.id, to: draft.to, lead: lead.company, subject: draft.subject });
       audit({ agent: 'sender', action: 'sent', target: lead.id, inputs: [{ ref: draft.id, source: draft.kind }], output: `to ${draft.to}`, ruleChecks: { passed: ['guard:assertSendable','governor:window','governor:cap','governor:kill'], failed: [] }, approval: { status: 'pre-approved_batch', approver: 'founder' }, autonomyLevel: 2 });
       outcomes.push({ id: draft.id, action: 'sent', to: draft.to });

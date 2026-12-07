@@ -14,7 +14,9 @@ import { buildReport } from './agents/report.mjs';
 import { draftAnswers } from './agents/responder.mjs';
 import { bumps } from './agents/nurture.mjs';
 import { scoreLeads } from './agents/scoring.mjs';
-import { autopilot, autopilotKilled, sendsToday } from './agents/autopilot.mjs';
+import { autopilot } from './agents/autopilot.mjs';
+import { autopilotKilled } from './kill.mjs';
+import { sendsToday, dailyAllowance } from './governor.mjs';
 import { onboard } from './agents/onboard.mjs';
 import { learn } from './agents/learn.mjs';
 
@@ -39,7 +41,7 @@ function state() {
   const learningFile = fs.existsSync(logsDir) ? fs.readdirSync(logsDir).filter(f => f.startsWith('learning-')).sort().pop() : null;
   return {
     now: new Date().toISOString(),
-    config: { dryRun: config.dryRun, autopilotSend: config.autopilotSend, cap: config.autopilotDailyCap, approvalRequired: config.approvalRequired, llm: config.llmProvider !== 'none', smtpConfigured: !!(config.smtp.host && config.smtp.user && config.smtp.pass), senderEmail: config.senderEmail },
+    config: { dryRun: config.dryRun, autopilotSend: config.autopilotSend, cap: dailyAllowance().allowance, capRamp: dailyAllowance().ramp, approvalRequired: config.approvalRequired, llm: config.llmProvider !== 'none', smtpConfigured: !!(config.smtp.host && config.smtp.user && config.smtp.pass), senderEmail: config.senderEmail },
     killSwitch: { on: autopilotKilled(), file: fs.existsSync(KILL_FILE), env: /^(1|true|yes)$/i.test(String(process.env.AUTOPILOT_KILL || '')) },
     sentToday: sendsToday(events),
     counts: { leads: leads.length, by_stage: stage, pending_approvals: pending.length, replied_total: replied.length, escalations: esc },
@@ -80,7 +82,7 @@ ${s.killSwitch.on ? `<div class="banner red">KILL SWITCH IS ON — autopilot wil
   <div class="kpi"><b>${esc(s.sentToday)}/${esc(s.config.cap)}</b><span>Sends today / cap</span></div>
   <div class="kpi"><b>${s.config.smtpConfigured ? '✓' : '✗'}</b><span>SMTP credentials</span></div>
 </div>
-<h2>Send mode <span class="pill ${s.config.dryRun ? 'warn' : 'bad'}">${s.config.dryRun ? 'DRY_RUN — nothing sends' : 'LIVE (DRY_RUN=false)'}</span><span class="pill ${s.config.autopilotSend ? 'bad' : 'info'}">${s.config.autopilotSend ? 'AUTOPILOT SEND ENABLED' : 'autopilot send disabled'}</span><span class="pill info">approval ${s.config.approvalRequired ? 'required' : 'NOT required'}</span></h2>
+<h2>Send mode <span class="pill ${s.config.dryRun ? 'warn' : 'bad'}">${s.config.dryRun ? 'DRY_RUN — nothing sends' : 'LIVE (DRY_RUN=false)'}</span><span class="pill ${s.config.autopilotSend ? 'bad' : 'info'}">${s.config.autopilotSend ? 'AUTOPILOT SEND ENABLED' : 'autopilot send disabled'}</span><span class="pill info">approval ${s.config.approvalRequired ? 'required' : 'NOT required'}</span><span class="pill info">cap ${s.config.cap}/day (ramp ${s.config.capRamp})</span></h2>
 
 <h2>Pending approvals (${s.pending.length})</h2><div class="card" id="outbox"><table><thead><tr><th>Lead</th><th>To</th><th>ICP</th><th>Subject</th><th>Action</th></tr></thead><tbody id="outboxRows">${s.pending.map(d => `<tr><td>${esc(d.lead)}</td><td class="mono">${esc(d.to)}</td><td>${esc(d.icp ?? '')}</td><td>${esc(d.subject)}<br><details><summary>body</summary><pre>${esc(d.body || '')}</pre></details></td><td><button class="b-approve" onclick="act('approve','${esc(d.id)}')">Approve</button> <button class="b-exec" onclick="if(confirm('Send NOW if the safety gate allows?'))act('approveExecute','${esc(d.id)}')">Approve &amp; send</button><br><button class="b-reject" onclick="const r=prompt('Reject reason','not suitable'); if(r!==null) act('reject','${esc(d.id)}',r)">Reject</button></td></tr>`).join('') || '<tr><td colspan="5">Nothing pending. Run “Autopilot pass” or “Draft” below.</td></tr>'}</tbody></table></div>
 

@@ -56,18 +56,6 @@ test('autopilot send gate is disabled by default', async () => {
   assert.match(gate.reason, /Level 0|AUTOPILOT_SEND/); // ladder gate now fires before the raw flag check
 });
 
-test('autopilot daily cap counts only today\'s sends', async () => {
-  const { sendsToday } = await import('../src/agents/autopilot.mjs');
-  const now = new Date();
-  const today = now.toISOString();
-  const n = sendsToday([
-    { kind: 'autopilot.sent', at: today },
-    { kind: 'outbox.sent', at: today },
-    { kind: 'autopilot.sent', at: '2020-01-01T00:00:00.000Z' },
-    { kind: 'copywriter.run', at: today }
-  ], now);
-  assert.equal(n, 2);
-});
 
 test('autopilot kill file disables sending', async () => {
   process.env.AUTOPILOT_SEND = 'true';
@@ -241,4 +229,84 @@ test('rolling 50-send window demotes at >5% hard bounces', async () => {
   assert.equal(st.currentLevel(), 1);
   assert.equal(st.isPaused(), true);
   fs3.rmSync('/tmp/agent-ops-test-data/state.json', { force: true });
+});
+
+// --- Phase 1 step 4: single governor gate for ALL send paths; 5/10/15 clean-results ramp (Rules §Outbound; decision (d)) ---
+test('governor window: weekday business hours in WAT only; holiday blocks', async () => {
+  const { inSendWindow, isPublicHoliday } = await import('../src/governor.mjs');
+  assert.equal(inSendWindow(new Date('2026-12-04T08:00:00+01:00')), true);   // Friday
+  assert.equal(inSendWindow(new Date('2026-12-04T07:29:00+01:00')), false);  // before 07:30
+  assert.equal(inSendWindow(new Date('2026-12-04T17:31:00+01:00')), false);  // after 17:30
+  assert.equal(inSendWindow(new Date('2026-12-05T10:00:00+01:00')), false);  // Saturday
+  assert.equal(inSendWindow(new Date('2026-12-06T10:00:00+01:00')), false);  // Sunday
+  assert.equal(inSendWindow(new Date('2026-12-25T10:00:00+01:00')), false);  // Christmas Day (Friday)
+  assert.equal(isPublicHoliday(new Date('2026-12-25T10:00:00+01:00')), true);
+  assert.equal(inSendWindow(new Date('2027-01-01T10:00:00+01:00')), false);  // New Year
+});
+
+test('warm-up ramp: 5/day → 10/day at 20 clean → 15/day at 50 clean; complaint clamps back to 5', async () => {
+  const fs4 = await import('node:fs'); const fp = '/tmp/agent-ops-test-data/audit.jsonl';
+  const { dailyAllowance } = await import('../src/governor.mjs');
+  fs4.rmSync(fp, { force: true });
+  assert.equal(dailyAllowance().allowance, 5);
+  const now = new Date().toISOString();
+  fs4.writeFileSync(fp, Array.from({ length: 20 }, () => JSON.stringify({ action: 'sent', ts_utc: '2026-11-01T00:00:00.000Z' })).join('\n') + '\n');
+  assert.equal(dailyAllowance().allowance, 10);
+  fs4.writeFileSync(fp, Array.from({ length: 50 }, () => JSON.stringify({ action: 'sent', ts_utc: '2026-11-01T00:00:00.000Z' })).join('\n') + '\n');
+  assert.equal(dailyAllowance().allowance, 15);
+  fs4.appendFileSync(fp, JSON.stringify({ action: 'complaint', ts_utc: now }) + '\n');
+  assert.equal(dailyAllowance().allowance, 5);
+  fs4.rmSync(fp, { force: true });
+});
+
+test('approve --execute is governor-gated: Saturday blocked even with SMTP creds + DRY_RUN=false', async () => {
+  const fs4 = await import('node:fs');
+  fs4.rmSync('/tmp/agent-ops-test-data/leads.json', { force: true });
+  fs4.rmSync('/tmp/agent-ops-test-data/audit.jsonl', { force: true });
+  process.env.DRY_RUN = 'false'; process.env.APPROVAL_REQUIRED = 'false';
+  process.env.SMTP_HOST = 'smtp.invalid'; process.env.SMTP_USER = 'u@invalid'; process.env.SMTP_PASS = 'x';
+  const { loadLeads, saveLeads } = await import('../src/store.mjs');
+  const leads = loadLeads();
+  leads.push({ id: 'lead_govtest01', company: 'GovTest Ltd', domain: 'govtest.test', contact_email: 'ops@govtest.test', thread: [], stage: 'drafted', opted_out: false, do_not_contact: false,
+    drafts: [{ id: 'govdraft1', kind: 'cold', lead_id: 'lead_govtest01', to: 'ops@govtest.test', subject: 'Your NRS exposure at GovTest', body: 'Paragraph.\n\nReply "stop" to opt out.', status: 'pending_approval', created_at: new Date().toISOString() }], created_at: new Date().toISOString() });
+  saveLeads(leads);
+  const { approveDraft } = await import('../src/agents/outbox.mjs');
+  const r = await approveDraft('govdraft1', { execute: true, now: new Date('2026-12-05T10:00:00+01:00') }); // Saturday
+  assert.equal(r.ok, false);
+  assert.match(r.error, /Governor/);
+  const after = loadLeads().find(l => l.id === 'lead_govtest01').drafts[0];
+  assert.equal(after.status, 'pending_approval', 'no send, no state change');
+  process.env.DRY_RUN = 'true'; delete process.env.APPROVAL_REQUIRED; delete process.env.SMTP_HOST; delete process.env.SMTP_USER; delete process.env.SMTP_PASS;
+  fs4.rmSync('/tmp/agent-ops-test-data/leads.json', { force: true });
+});
+
+test('approve --execute cap-exhausted day blocked (5 sends today) even mid-week', async () => {
+  const fs4 = await import('node:fs');
+  fs4.rmSync('/tmp/agent-ops-test-data/leads.json', { force: true });
+  fs4.rmSync('/tmp/agent-ops-test-data/audit.jsonl', { force: true });
+  process.env.DRY_RUN = 'false'; process.env.APPROVAL_REQUIRED = 'false';
+  process.env.SMTP_HOST = 'smtp.invalid'; process.env.SMTP_USER = 'u@invalid'; process.env.SMTP_PASS = 'x';
+  const { loadLeads, saveLeads } = await import('../src/store.mjs');
+  {
+    const leads = loadLeads();
+    leads.push({ id: 'lead_govtest02', company: 'GovTest2', domain: 'govtest2.test', contact_email: 'ops@govtest2.test', thread: [], stage: 'drafted', opted_out: false, do_not_contact: false,
+      drafts: [{ id: 'govdraft2', kind: 'cold', lead_id: 'lead_govtest02', to: 'ops@govtest2.test', subject: 'Your NRS exposure at GovTest2', body: 'Paragraph.\n\nReply "stop" to opt out.', status: 'approved', created_at: new Date().toISOString() }], created_at: new Date().toISOString() });
+    saveLeads(leads);
+  }
+  const today = new Date().toISOString();
+  fs4.writeFileSync('/tmp/agent-ops-test-data/audit.jsonl', Array.from({ length: 5 }, () => JSON.stringify({ action: 'sent', ts_utc: today })).join('\n') + '\n');
+  const now = new Date(); // real "today" (any weekday); request is in-window only on weekdays — use capability-checked in-window probe
+  const { inSendWindow } = await import('../src/governor.mjs');
+  const probe = inSendWindow(new Date(now)) ? now : null;
+  const { approveDraft } = await import('../src/agents/outbox.mjs');
+  const r = await approveDraft('govdraft2', { execute: true, now: probe || new Date('2026-12-07T10:00:00+01:00') });
+  if (!probe) {
+    assert.match(r.error, /Governor/); // blocked by window (Sunday runs) or cap
+  } else {
+    assert.equal(r.ok, false);
+    assert.match(r.error, /cap reached/i);
+  }
+  process.env.DRY_RUN = 'true'; delete process.env.APPROVAL_REQUIRED; delete process.env.SMTP_HOST; delete process.env.SMTP_USER; delete process.env.SMTP_PASS;
+  fs4.rmSync('/tmp/agent-ops-test-data/leads.json', { force: true });
+  fs4.rmSync('/tmp/agent-ops-test-data/audit.jsonl', { force: true });
 });
