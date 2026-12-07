@@ -81,3 +81,76 @@ test('autopilot kill file disables sending', async () => {
   process.env.DRY_RUN = 'true';
   delete process.env.AUTOPILOT_SEND;
 });
+
+// --- Phase 1 step 1: suppression list enforced before every send/reply (Rules §4 univers. 2; P1; Prohibited 13/15) ---
+test('suppression artifact: add, match, permanent removal requires evidence', async () => {
+  const sup = await import('../src/suppression.mjs');
+  fs.rmSync('/tmp/agent-ops-test-data/suppression.json', { force: true });
+  const a = sup.addSuppression({ scope: 'address', value: 'Stop@Example.ng', reason: 'optout', source: 'test' });
+  assert.equal(a.added, true);
+  assert.ok(sup.isSuppressed({ email: 'stop@example.ng' }).suppressed);
+  assert.ok(!sup.isSuppressed({ email: 'other@example.ng' }).suppressed);
+  assert.throws(() => sup.removeSuppression({ id: a.entry.id }), /evidence/);
+  const r = sup.removeSuppression({ id: a.entry.id, by: 'founder', evidence: 'written request from contact on 2026-12-06' });
+  assert.equal(r.removed, true);
+  assert.ok(!sup.isSuppressed({ email: 'stop@example.ng' }).suppressed);
+  fs.rmSync('/tmp/agent-ops-test-data/suppression.json', { force: true });
+});
+
+test('opt-out suppresses person AND holds the company', async () => {
+  const sup = await import('../src/suppression.mjs');
+  fs.rmSync('/tmp/agent-ops-test-data/suppression.json', { force: true });
+  sup.recordOptout({ email: 'finance@acme.test', company: 'Acme Ltd', domain: 'acme.test', source: 'test' });
+  assert.ok(sup.isSuppressed({ email: 'finance@acme.test' }).suppressed);
+  assert.ok(sup.isSuppressed({ email: 'x@other.test', company: 'acme ltd' }).suppressed, 'company hold applies to other contacts');
+  fs.rmSync('/tmp/agent-ops-test-data/suppression.json', { force: true });
+});
+
+test('send guard blocks suppressed recipient even with opt-out line present', async () => {
+  const sup = await import('../src/suppression.mjs');
+  const { assertSendable } = await import('../src/guard.mjs');
+  fs.rmSync('/tmp/agent-ops-test-data/suppression.json', { force: true });
+  sup.addSuppression({ scope: 'address', value: 'finance@blocked.test', reason: 'optout', source: 'test' });
+  const d = { to: 'finance@blocked.test', subject: 'Your invoices and the NRS window', body: 'Paragraph here.\n\nReply "stop" to opt out.' };
+  const gate = assertSendable(d, { opted_out: false, company: 'Blocked Co' });
+  assert.equal(gate.ok, false);
+  assert.ok(gate.problems.some(p => /suppressed/.test(p)));
+  fs.rmSync('/tmp/agent-ops-test-data/suppression.json', { force: true });
+});
+
+test('importCsv refuses suppressed rows', async () => {
+  const sup = await import('../src/suppression.mjs');
+  const { importCsv } = await import('../src/agents/prospecting.mjs');
+  fs.rmSync('/tmp/agent-ops-test-data/suppression.json', { force: true });
+  sup.addSuppression({ scope: 'address', value: 'suppressed@import.test', reason: 'optout', source: 'test' });
+  const csvPath = '/tmp/agent-ops-test-data/import-test.csv';
+  fs.writeFileSync(csvPath, 'company,website,contact_email\nSuppCo,https://supp.test,suppressed@import.test\nFreshCo,https://fresh.test,fresh@fresh.test\n');
+  const r = await importCsv(csvPath);
+  assert.equal(r.suppressed, 1);
+  assert.ok(!r.leads.some(l => l.contact_email === 'suppressed@import.test'));
+  fs.rmSync('/tmp/agent-ops-test-data/suppression.json', { force: true });
+});
+
+test('ingest opt-out reply: suppresses, flags lead, queues ONE confirmation draft (never auto-sent)', async () => {
+  const { ingestReplies } = await import('../src/agents/inbox.mjs');
+  const { loadLeads, saveLeads } = await import('../src/store.mjs');
+  const fsx = await import('node:fs');
+  // seed a lead
+  const leads = loadLeads();
+  leads.push({ id: 'lead_optouttest0001', company: 'OptOutTest Ltd', domain: 'optouttest.test', contact_email: 'finance@optouttest.test', contact_name: 'Kemi', thread: [], drafts: [], stage: 'sent', opted_out: false, do_not_contact: false, created_at: new Date().toISOString() });
+  saveLeads(leads);
+  const dir = '/tmp/agent-ops-test-data/inbox-test'; fsx.rmSync(dir, { recursive: true, force: true }); fsx.mkdirSync(dir, { recursive: true });
+  fsx.writeFileSync(dir + '/reply-lead_optouttest0001.txt', 'Please remove me from your list. Stop contacting me.');
+  process.env.INBOX_DIR = dir;
+  const r = await ingestReplies({ dir });
+  const mine = loadLeads().find(l => l.id === 'lead_optouttest0001');
+  assert.equal(mine.opted_out, true);
+  assert.equal(mine.do_not_contact, true);
+  const { isSuppressed } = await import('../src/suppression.mjs');
+  assert.ok(isSuppressed({ email: 'finance@optouttest.test' }).suppressed);
+  assert.ok(isSuppressed({ email: 'other@other.test', company: 'OptOutTest Ltd' }).suppressed);
+  assert.equal((mine.drafts || []).filter(d => d.kind === 'optout_confirm').length, 1);
+  assert.equal(mine.drafts.find(d => d.kind === 'optout_confirm').status, 'pending_approval');
+  fsx.rmSync('/tmp/agent-ops-test-data/suppression.json', { force: true });
+  delete process.env.INBOX_DIR;
+});

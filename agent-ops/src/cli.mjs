@@ -16,6 +16,7 @@ import { autopilot } from './agents/autopilot.mjs';
 import { learn } from './agents/learn.mjs';
 import { onboard } from './agents/onboard.mjs';
 import { config } from './config.mjs';
+import { listSuppressions, addSuppression, removeSuppression, seedFromLeads } from './suppression.mjs';
 const args = process.argv.slice(2);
 const cmd = args[0] || 'help';
 const flag = (name) => { const i = args.findIndex(a => a === `--${name}`); if (i === -1) return undefined; const v = args[i + 1]; return (!v || v.startsWith('--')) ? true : v; };
@@ -50,6 +51,10 @@ Commands:
   dashboard                              Local ops console on 127.0.0.1:8787 (loopback only; serves lead PII — never deploy it)
   demo                                   Full dry-run on data/sample-leads.csv
   config                                 Print effective config (secrets redacted)
+  suppression list                     List the suppression artifact (opt-outs are absolute)
+  suppression add --email|--company|--domain X [--reason optout]
+  suppression remove --id ID --by NAME --evidence 'written request text'
+  suppression seed                      One-time migration: copy opted-out lead flags into the artifact
 `);
   process.exit(0);
 }
@@ -81,7 +86,14 @@ else if (cmd === 'demo') {
   const rep = buildReport();
   json({ import: { added: imp.added, merged: imp.merged, total: imp.total }, researched: res.updated.length, drafted: drf.pending, pendingApprovals: listPending(), report: rep.file });
 }
-else if (cmd === 'config') {
+else if (cmd === 'suppression') {
+  const sub = args[1];
+  if (sub === 'list') json(listSuppressions());
+  else if (sub === 'add') json(addSuppression({ scope: flag('email') ? 'address' : flag('company') ? 'company' : 'domain', value: flag('email') || flag('company') || flag('domain'), reason: flag('reason') || 'manual', source: 'founder_cli', note: flag('note') || '' }));
+  else if (sub === 'remove') json(removeSuppression({ id: flag('id'), by: flag('by'), evidence: flag('evidence') }));
+  else if (sub === 'seed') json(seedFromLeads((await import('./store.mjs')).loadLeads()));
+  else { console.error('suppression subcommand: list|add|remove|seed'); process.exit(2); }
+} else if (cmd === 'config') {
   const { llmApiKey, smtp, imap, braveKey, serpKey, ...rest } = config;
   json({ ...rest, llmApiKey: llmApiKey ? '***set***' : '', braveKey: braveKey ? '***set***' : '', serpKey: serpKey ? '***set***' : '', smtp: { ...smtp, pass: smtp.pass ? '***set***' : '' }, imap: { ...imap, pass: imap.pass ? '***set***' : '' } });
 }

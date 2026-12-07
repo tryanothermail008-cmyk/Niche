@@ -1,6 +1,7 @@
 import fs from 'node:fs'; import path from 'node:path';
 import { config } from '../config.mjs'; import { loadLeads, saveLeads, logEvent } from '../store.mjs';
 import { needsHuman } from '../guard.mjs'; import { complete } from '../llm.mjs';
+import { recordOptout } from '../suppression.mjs';
 export function classifyReply(text) {
   const t = (text || '').toLowerCase();
   if (/\b(stop|unsubscribe|opt[- ]?out|remove me|do not (email|contact)|no more emails)\b/.test(t)) return 'optout';
@@ -31,7 +32,15 @@ export async function ingestReplies({ dir = config.inboxDir } = {}) {
     const cls = classifyReply(text);
     lead.thread.push({ at: new Date().toISOString(), direction: 'in', subject: '(reply)', body: text.slice(0, 4000) });
     lead.stage = cls === 'optout' ? 'opted_out' : 'replied';
-    if (cls === 'optout') { lead.opted_out = true; lead.do_not_contact = true; }
+    if (cls === 'optout') {
+      lead.opted_out = true; lead.do_not_contact = true;
+      recordOptout({ email: lead.contact_email, company: lead.company, domain: lead.domain, source: 'inbound_reply' });
+      // One-line confirmation ONLY via the normal approval lane — never auto-sent.
+      const cbody = `Hi ${(lead.contact_name || '').trim().split(/\s+/)[0] || 'there'} — noted, you will not hear from us again. Sorry for the noise.\n\n${config.senderName} — ${config.companyName}`;
+      lead.drafts = lead.drafts || [];
+      lead.drafts.push({ id: `optout_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, kind: 'optout_confirm', lead_id: lead.id, to: lead.contact_email || '', subject: 'Noted — you will not hear from us again', body: cbody, status: 'pending_approval', source_message_at: new Date().toISOString(), created_at: new Date().toISOString() });
+      logEvent({ kind: 'inbox.optout_suppressed', lead: lead.company });
+    }
     lead.last_reply_class = cls;
     results.push({ file: f, lead: lead.company, class: cls });
     logEvent({ kind: 'inbox.ingested', lead: lead.company, class: cls });

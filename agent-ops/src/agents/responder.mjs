@@ -5,6 +5,7 @@ import { config } from '../config.mjs';
 import { loadLeads, saveLeads, logEvent } from '../store.mjs';
 import { sanitiseFacts, needsHuman, enforceUnsubscribe } from '../guard.mjs';
 import { complete } from '../llm.mjs';
+import { isSuppressed } from '../suppression.mjs';
 import { loadLearning } from './learn.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const readFaq = () => { try { return fs.readFileSync(path.join(HERE, '..', '..', 'knowledge', 'faq.md'), 'utf8'); } catch { return ''; } };
@@ -28,6 +29,7 @@ export async function draftAnswers({ limit = 20 } = {}) {
   for (const lead of leads) {
     if (pending.length >= limit) break;
     if (enforceUnsubscribe(lead)) continue;
+    if (isSuppressed({ email: lead.contact_email, domain: lead.domain, company: lead.company }).suppressed) continue;
     const lastIn = [...(lead.thread || [])].reverse().find(m => m.direction === 'in');
     if (!lastIn) continue;
     if ((lead.drafts || []).some(d => d.kind === 'answer' && d.source_message_at === lastIn.at && d.status !== 'rejected')) continue;

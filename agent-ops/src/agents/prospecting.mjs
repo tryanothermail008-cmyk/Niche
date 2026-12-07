@@ -1,5 +1,6 @@
 import fs from 'node:fs'; import path from 'node:path'; import { parseCsv } from '../csv.mjs'; import { loadLeads, saveLeads, leadKey, logEvent } from '../store.mjs'; import { config } from '../config.mjs';
 import crypto from 'node:crypto';
+import { isSuppressed } from '../suppression.mjs';
 const PAIN = new Set(['tin_mismatch_rejections','input_vat_unclaimed','hmo_claims_backlog','fuel_cost_claims','demurrage','e_invoice_rejections','wht_credit_lost','multi_branch','wht_credit_certificates','quarterly_audits','vat_reclaim','vat_reclaim','excluded_from_small_co_relief','payroll_reporting','not_vat_registered','unclear_records','ndpa_scope']);
 const norm = (s) => (s || '').trim();
 const domainOf = (website) => { try { return new URL(website.startsWith('http') ? website : `https://${website}`).hostname.replace(/^www\./, '').toLowerCase(); } catch { return ''; } };
@@ -32,9 +33,10 @@ export function importCsv(csvPath) {
   const text = fs.readFileSync(csvPath, 'utf8');
   const rows = parseCsv(text).map(r => normalizeLead(r, 'csv'));
   const leads = loadLeads(); const byKey = new Map(leads.map(l => [leadKey(l), l]));
-  let added = 0, merged = 0;
+  let added = 0, merged = 0, suppressed = 0;
   for (const raw of rows) {
     if (!raw.company) continue;
+    if (isSuppressed({ email: raw.contact_email, domain: raw.domain || raw.website, company: raw.company }).suppressed) { suppressed++; continue; }
     const k = leadKey(raw);
     if (byKey.has(k)) {
       const cur = byKey.get(k);
@@ -42,8 +44,8 @@ export function importCsv(csvPath) {
       const idx = leads.findIndex(l => l.id === cur.id); leads[idx] = keep; byKey.set(k, keep); merged++;
     } else { leads.push(raw); byKey.set(k, raw); added++; }
   }
-  saveLeads(leads); logEvent({ kind: 'prospecting.import', csvPath, added, merged, total: leads.length });
-  return { added, merged, total: leads.length, leads };
+  saveLeads(leads); logEvent({ kind: 'prospecting.import', csvPath, added, merged, suppressed, total: leads.length });
+  return { added, merged, suppressed, total: leads.length, leads };
 }
 export async function discover(query, { limit = 10, web = false } = {}) {
   if (!web || !(config.braveKey || config.serpKey)) return { created: [], skipped: query, note: 'No search API key configured. Provide a CSV (import) or set BRAVE_API_KEY/SERPAPI_KEY and pass --web.' };

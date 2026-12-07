@@ -1,9 +1,11 @@
 import { loadLeads, saveLeads, logEvent } from '../store.mjs'; import { config } from '../config.mjs';
+import { isSuppressed } from '../suppression.mjs';
 const days = (a, b) => (Date.parse(a) - Date.parse(b)) / 86400000;
 export function bumps({ now = new Date() } = {}) {
   const leads = loadLeads(); const pending = [];
   for (const lead of leads) {
     if (lead.opted_out || lead.do_not_contact) continue;
+    if (isSuppressed({ email: lead.contact_email, domain: lead.domain, company: lead.company }).suppressed) continue;
     if (lead.stage !== 'sent') continue;
     const sent = lead.thread.find(m => m.direction === 'out'); if (!sent) continue;
     const followUps = lead.drafts.filter(d => d.kind === 'bump').length;
